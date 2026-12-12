@@ -38,6 +38,7 @@ readonly BUNDLE_FILES=(
     runner/lib/common.sh
     runner/setup-runner.sh
     runner/build-image.sh
+    runner/images.sh
     runner/service.sh
     runner/telemetry.sh
     docker/ci-runner.Dockerfile
