@@ -1,7 +1,9 @@
 # Bitenovac
 
-Bitenovac is a monorepo that offers technical dive planning. It holds the decompression algorithms,
-the planner web app built on them, and the self-hosted pipeline that builds, tests and ships both.
+Bitenovac is a monorepo that gives every project the same scaffolding for CI/CD and deployment. Each
+change is built and tested the same way on self-hosted runners and must pass a coverage gate before
+it merges. Each drop is validated, deployed to staging and checked before it is promoted, and every
+deployment is recorded and can be rolled back.
 
 ## Parts
 
