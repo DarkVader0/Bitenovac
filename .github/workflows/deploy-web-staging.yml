@@ -24,7 +24,7 @@ jobs:
     name: Deploy
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: [self-hosted, linux, x64, bitenovac]
-    timeout-minutes: 3
+    timeout-minutes: 8
     environment: cloudflare-staging
     steps:
       - uses: actions/checkout@v7
