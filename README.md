@@ -1,7 +1,7 @@
 # Bitenovac
 
-Bitenovac plans technical dives. It holds the decompression algorithms, the planner web app built on
-them, and the pipeline that builds, tests and ships both.
+Bitenovac is a monorepo that offers technical dive planning. It holds the decompression algorithms,
+the planner web app built on them, and the self-hosted pipeline that builds, tests and ships both.
 
 ## Parts
 
