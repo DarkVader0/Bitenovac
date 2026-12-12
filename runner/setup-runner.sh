@@ -314,6 +314,8 @@ fi
 sdk_version="$(sdk_version_in "${REPO_ROOT}")"
 [[ -n "${sdk_version}" ]] || fail "Could not read the SDK version from ${REPO_ROOT}/global.json."
 
+install -d -m 0755 -o "${run_as}" -g "${run_as}" /var/lib/remotebuildtool
+
 log "Building bitenovac-remotebuildtool-runner:${sdk_version} (.NET SDK ${sdk_version}, RemoteBuildTool)"
 bash "${REPO_ROOT}/runner/build-image.sh"
 
