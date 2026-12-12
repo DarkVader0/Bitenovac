@@ -21,7 +21,6 @@ jobs:
     name: Deploy
     runs-on: [self-hosted, linux, x64, bitenovac]
     timeout-minutes: 3
-    environment: nuget
     steps:
       - uses: actions/checkout@v7
 
