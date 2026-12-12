@@ -7,6 +7,10 @@ on:
         description: Official drop to deploy to staging, for example 2026.10.11.001. Empty for the newest.
         required: false
         default: ''
+  workflow_run:
+    workflows: [Official]
+    types: [completed]
+    branches: [master]
 
 concurrency:
   group: deploy-web-staging
@@ -18,6 +22,7 @@ permissions:
 jobs:
   deploy:
     name: Deploy
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: [self-hosted, linux, x64, bitenovac]
     timeout-minutes: 3
     environment: cloudflare-staging
