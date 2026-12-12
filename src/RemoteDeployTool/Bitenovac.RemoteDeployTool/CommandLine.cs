@@ -131,7 +131,15 @@ internal static class CommandLine
             return Fail(output, "name the packages to push, as an id or a prefix such as Bitenovac.DecompressionCalculator.*.");
 
         if (options.NuGetApiKey is null && DotNetPackageFeed.IsOnTheWeb(options.NuGetSource))
-            return Fail(output, $"NUGET_API_KEY is not set; {options.NuGetSource} takes packages only with a key.");
+        {
+            if (options is not { NuGetSource: DeployOptions.NuGetOrg, NuGetUser: not null, OidcRequestUrl: not null, OidcRequestToken: not null })
+                return Fail(output, $"NUGET_API_KEY is not set; {options.NuGetSource} takes packages only with a key.");
+
+            options = options with
+            {
+                NuGetApiKey = NuGetTrustedPublishing.ExchangeAsync(services.Http(), options.OidcRequestUrl, options.OidcRequestToken, options.NuGetUser).GetAwaiter().GetResult(),
+            };
+        }
 
         return NuGetDeploy.Run(Drops.Resolve(options, drop), patterns, sameVersion, services.FeedFor(options), output, options, services.Time);
     }

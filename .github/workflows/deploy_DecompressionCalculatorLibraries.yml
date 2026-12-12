@@ -25,15 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Log in to nuget.org
-        id: login
-        uses: NuGet/login@v1
-        with:
-          user: ${{ vars.NUGET_USER }}
-
       - name: Push
         env:
-          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+          NUGET_USER: ${{ vars.NUGET_USER }}
           DROP: ${{ inputs.drop }}
         run: |
           set -euo pipefail

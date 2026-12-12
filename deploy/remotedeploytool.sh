@@ -19,7 +19,8 @@
 # - Deployments are recorded in the ledger, kept in the telemetry volume beside the build telemetry,
 #   when this machine has one.
 # - Secrets reach the container by name, never on a command line: NUGET_API_KEY,
-#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and GITHUB_TOKEN.
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and GITHUB_TOKEN. The run's identity request, which
+#   nuget.org exchanges for a key when NUGET_API_KEY is not set, reaches the container the same way.
 # - Under GitHub Actions the drop deployed is written to the step's outputs as drop=<name>.
 
 set -euo pipefail
@@ -75,7 +76,7 @@ if [[ -n "${GITHUB_OUTPUT:-}" && -f "${GITHUB_OUTPUT}" ]]; then
     run_args+=(--volume "${GITHUB_OUTPUT}:/mnt/github-output" --env GITHUB_OUTPUT=/mnt/github-output)
 fi
 
-for variable in NUGET_API_KEY REMOTEDEPLOYTOOL_NUGET_SOURCE CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID GITHUB_TOKEN GITHUB_REPOSITORY REMOTEDEPLOYTOOL_STAGING_URL GITHUB_ACTIONS GITHUB_RUN_ID GITHUB_RUN_ATTEMPT; do
+for variable in NUGET_API_KEY NUGET_USER ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN REMOTEDEPLOYTOOL_NUGET_SOURCE CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID GITHUB_TOKEN GITHUB_REPOSITORY REMOTEDEPLOYTOOL_STAGING_URL GITHUB_ACTIONS GITHUB_RUN_ID GITHUB_RUN_ATTEMPT; do
     [[ -n "${!variable:-}" ]] && run_args+=(--env "${variable}")
 done
 

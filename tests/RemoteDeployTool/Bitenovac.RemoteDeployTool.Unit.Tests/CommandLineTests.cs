@@ -338,6 +338,93 @@ public sealed class CommandLineTests
         Assert.Contains("NUGET_API_KEY is not set; https://api.nuget.org/v3/index.json takes packages only with a key.", output.Error, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void NuGet_ShouldPushWithTheKeyExchangedForTheRunIdentity_WhenNuGetHasNoKey()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        TestFactory.Drop(directory.Path, TestFactory.Manifest("2026.10.08.001", TestFactory.Package("Lib", "1.1.0", "bbb")));
+        var pushed = new List<string>();
+        var keys = new List<string?>();
+        var services = new DeployServices
+        {
+            Http = () => new HttpClient(new IdentityExchange()),
+            FeedFor = options =>
+            {
+                keys.Add(options.NuGetApiKey);
+                return new RecordingFeed(options.NuGetSource, pushed);
+            },
+        };
+
+        // Act
+        var exitCode = CommandLine.Run(["nuget", "Lib"], TestFactory.Silence(), RunIdentity(directory.Path, "https://api.nuget.org/v3/index.json"), services);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Equal(["exchanged-key"], keys);
+        Assert.Equal(["https://api.nuget.org/v3/index.json <- Lib.1.1.0.nupkg"], pushed);
+    }
+
+    [Theory]
+    [InlineData("NUGET_USER")]
+    [InlineData("ACTIONS_ID_TOKEN_REQUEST_URL")]
+    [InlineData("ACTIONS_ID_TOKEN_REQUEST_TOKEN")]
+    public void NuGet_ShouldFailWithoutPushing_WhenTheRunIdentityIsIncomplete(string missing)
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        TestFactory.Drop(directory.Path, TestFactory.Manifest("2026.10.08.001", TestFactory.Package("Lib", "1.1.0", "bbb")));
+        var pushed = new List<string>();
+        var output = new CapturedOutput();
+        var environment = RunIdentity(directory.Path, "https://api.nuget.org/v3/index.json");
+        string? Read(string name) => name == missing ? null : environment(name);
+
+        // Act
+        var exitCode = CommandLine.Run(["nuget", "Lib"], output.Pipeline, Read, new DeployServices { FeedFor = options => new RecordingFeed(options.NuGetSource, pushed) });
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Empty(pushed);
+        Assert.Contains("NUGET_API_KEY is not set; https://api.nuget.org/v3/index.json takes packages only with a key.", output.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NuGet_ShouldFailWithoutPushing_WhenTheRunIdentityIsForAnotherFeed()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        TestFactory.Drop(directory.Path, TestFactory.Manifest("2026.10.08.001", TestFactory.Package("Lib", "1.1.0", "bbb")));
+        var pushed = new List<string>();
+        var output = new CapturedOutput();
+
+        // Act
+        var exitCode = CommandLine.Run(["nuget", "Lib"], output.Pipeline, RunIdentity(directory.Path, "https://feed.test/v3/index.json"), new DeployServices { FeedFor = options => new RecordingFeed(options.NuGetSource, pushed) });
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Empty(pushed);
+        Assert.Contains("NUGET_API_KEY is not set; https://feed.test/v3/index.json takes packages only with a key.", output.Error, StringComparison.Ordinal);
+    }
+
+    private static Func<string, string?> RunIdentity(string dropRoot, string source) => name => name switch
+    {
+        "REMOTEDEPLOYTOOL_DROP_ROOT" => dropRoot,
+        "REMOTEDEPLOYTOOL_NUGET_SOURCE" => source,
+        "NUGET_USER" => "radivoje",
+        "ACTIONS_ID_TOKEN_REQUEST_URL" => "https://token.actions.test/request?api-version=2.0",
+        "ACTIONS_ID_TOKEN_REQUEST_TOKEN" => "request-token",
+        _ => null,
+    };
+
+    private sealed class IdentityExchange : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var content = request.Method == HttpMethod.Get ? "{\"value\":\"identity\"}" : "{\"apiKey\":\"exchanged-key\"}";
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(content) });
+        }
+    }
+
     [Theory]
     [InlineData("nuget")]
     [InlineData("nuget", "--same-version")]
