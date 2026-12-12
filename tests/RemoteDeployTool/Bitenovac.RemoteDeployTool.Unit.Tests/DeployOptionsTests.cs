@@ -96,4 +96,23 @@ public sealed class DeployOptionsTests
         // Assert
         Assert.Equal(("https://feed.test/v3/index.json", (string?)"key"), (options.NuGetSource, options.NuGetApiKey));
     }
+
+    [Fact]
+    public void FromEnvironment_ShouldReadTheRunIdentity_WhenItIsSet()
+    {
+        // Arrange
+        string? Read(string name) => name switch
+        {
+            "NUGET_USER" => "radivoje",
+            "ACTIONS_ID_TOKEN_REQUEST_URL" => "https://token.actions.test/request",
+            "ACTIONS_ID_TOKEN_REQUEST_TOKEN" => "request-token",
+            _ => null,
+        };
+
+        // Act
+        var options = DeployOptions.FromEnvironment(Read, "/repo");
+
+        // Assert
+        Assert.Equal(("radivoje", "https://token.actions.test/request", "request-token"), (options.NuGetUser, options.OidcRequestUrl, options.OidcRequestToken));
+    }
 }
