@@ -92,4 +92,5 @@ nowhere else.
 - **Comments:** write one only where the reason is not obvious from the code, and keep it next to that code. No narration of other files, and no comment that restates the next line.
 - **YAML and Dockerfiles:** workflows and Dockerfiles carry no comments.
 - **Secrets:** never print a token, key or password, and never put one on a command line. Pass secrets through the environment. If a secret appears in the conversation, or in output you are reading, warn the user that it was shared and must be rotated.
+- **Before a pull request:** always build and run the tests locally first. Build with `dotnet build Bitenovac-Decompression.slnx` and run `dotnet test` on every test project the change affects, then fix anything that fails before opening the pull request.
 - **Pull requests:** describe what changed and why, and say what was verified and what was not, including anything that could not be run here.
