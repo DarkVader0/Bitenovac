@@ -11,6 +11,8 @@ internal static class NuGetTrustedPublishing
 {
     private const string Audience = "https://www.nuget.org";
     private const string TokenService = "https://www.nuget.org/api/v2/token";
+    private const string UserAgent = "nuget/login-action";
+    private const int MaximumDetail = 500;
 
     /// <summary>
     /// Exchanges the run's identity token for the API key that the user's trusted publishing policy grants.
@@ -39,13 +41,17 @@ internal static class NuGetTrustedPublishing
 
     private static async Task<string> Send(HttpClient http, HttpRequestMessage request, string field, string service)
     {
+        request.Headers.UserAgent.ParseAdd(UserAgent);
         using var response = await http.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"{service} refused the trusted publishing request (HTTP {(int)response.StatusCode}).");
+            throw new InvalidOperationException($"{service} refused the trusted publishing request (HTTP {(int)response.StatusCode}): {Shorten(body)}");
 
-        var reply = JsonNode.Parse(await response.Content.ReadAsStringAsync());
+        var reply = JsonNode.Parse(body);
         return reply?[field]?.GetValue<string>() is { Length: > 0 } value
             ? value
             : throw new InvalidOperationException($"{service} did not answer with \"{field}\".");
     }
+
+    private static string Shorten(string body) => body.Length <= MaximumDetail ? body : body[..MaximumDetail] + "...";
 }
