@@ -14,9 +14,13 @@ packages to a NuGet feed.
 remotedeploytool drops                  every drop, newest first
 remotedeploytool show [drop]            what a drop holds; the newest when none is named
 remotedeploytool changes <from> [to]    what differs from one drop to another, the newest by default
+remotedeploytool manifest [--drop <drop>]                describe a drop again, after something was added to it
 remotedeploytool nuget <package>... [--drop <drop>] [--same-version]
 remotedeploytool pages <app> <site> [--drop <drop> | --from <target>]
 remotedeploytool cloudflare <app> --project <name> [--branch <branch>] [--drop <drop>]
+remotedeploytool pending <drop>                          mark a drop as waiting for staging
+remotedeploytool auto [drop]                             deploy the drops waiting for staging, check them, roll back on failure
+remotedeploytool github-release [--drop <drop>]          release a drop's runner bundle on GitHub
 remotedeploytool status
 remotedeploytool record <target> <artifact> [--drop <drop>] [--failed <reason>]
 ```
@@ -63,6 +67,39 @@ remotedeploytool pages Bitenovac.DecompressionCalculator.Web site --from cloudfl
 
 followed by publishing the site and recording it with `record github-pages`.
 
+## Staging, and rolling back
+
+`pending` marks a drop as waiting for staging. Official does this for every drop it makes, so a drop
+is never lost when nothing was listening.
+
+`auto` deploys the drops waiting for staging, oldest first, or the one named, to the staging project
+(`planner-staging`, branch `main`). For each one:
+
+1. It deploys the drop's web app with `cloudflare`.
+2. It checks `REMOTEDEPLOYTOOL_STAGING_URL/drop.txt` and waits up to 90 seconds, polling every 10
+   seconds, for the drop's version to appear. Cloudflare can take a moment to switch over, which is
+   why the check waits.
+3. If staging serves the version, the deployment is recorded as succeeded.
+4. If it does not, or the deploy itself failed, the deployment is recorded as failed, and staging is
+   rolled back to the last drop the ledger says staging served. That drop is deployed and checked the
+   same way. A rollback that is not served is recorded as failed, and nothing else is tried.
+
+A drop that fails is not retried: its pending mark is removed either way, so only a newer drop goes
+to staging next. The command exits with one when any drop was not served.
+
+The workflow that runs `auto` allows 8 minutes, so the check, the deploy and a rollback all fit. The
+check's 90 seconds is a constant in the tool, not a setting.
+
+## Pushing with the run's identity
+
+`nuget` takes its key from `NUGET_API_KEY`. When that is not set, and the feed is nuget.org, it asks
+nuget.org for a key in exchange for the GitHub Actions identity of the run: the run's
+`ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN`, which GitHub sets for a job with
+`id-token: write`, and `NUGET_USER`, the NuGet user who created the trusted publishing policy. Nothing
+stores the key. A feed that is not nuget.org still needs `NUGET_API_KEY`.
+
+A refusal from either service is reported with the text of its reply, so the run log says why.
+
 ## The ledger
 
 With `REMOTEDEPLOYTOOL_LEDGER_DIR` set, every deployment is recorded there as JSON lines, under
@@ -87,6 +124,12 @@ through, when, on which machine and in which build.
 | `REMOTEDEPLOYTOOL_MACHINE` | this machine's name | The machine the ledger names. |
 | `CLOUDFLARE_API_TOKEN` | none | A token that may edit Cloudflare Pages; required by `cloudflare`. |
 | `CLOUDFLARE_ACCOUNT_ID` | none | The Cloudflare account; required by `cloudflare`. |
+| `REMOTEDEPLOYTOOL_STAGING_URL` | none | Where staging is served; `auto` checks `drop.txt` there. Required by `auto`. |
+| `GITHUB_TOKEN` | none | A token that may create releases; required by `github-release`. |
+| `GITHUB_REPOSITORY` | none | The repository releases are made in, as `owner/name`. |
+| `NUGET_USER` | none | The NuGet user of the trusted publishing policy, for a run's identity. |
+| `ACTIONS_ID_TOKEN_REQUEST_URL` | set by GitHub | The run's identity token request, for `nuget` on nuget.org. |
+| `ACTIONS_ID_TOKEN_REQUEST_TOKEN` | set by GitHub | The bearer token of that request. |
 
 ## License
 
