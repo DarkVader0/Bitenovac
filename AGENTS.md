@@ -4,17 +4,6 @@ Every coding agent that works in this repository reads this file: Claude Code (t
 GitHub Copilot (coding agent and chat), and any other. When a rule changes, change it here and
 nowhere else.
 
-## What this repository is
-
-Bitenovac plans technical dives. It holds the decompression algorithms, the planner web app built on
-them, and the pipeline that builds, tests and ships both.
-
-- **DecompressionAlgorithms** (`src/DecompressionAlgorithms`): the dive algorithms, the Bühlmann ZHL-16C model, units and benchmarks.
-- **DecompressionCalculator** (`src/DecompressionCalculator`): the model, the export, and the Blazor WebAssembly planner web app.
-- **RemoteBuildTool** (RBT, `src/RemoteBuildTool`): runs the pull request pipeline and keeps the build cache on the self-hosted runners.
-- **RemoteDeployTool** (RDT, `src/RemoteDeployTool`): deploys drops to NuGet, GitHub Pages, Cloudflare Pages staging and GitHub releases, and records each deployment.
-- **RemoteTools** (`src/RemoteTools`): the libraries RBT and RDT share: drop manifest, hosting and common types.
-
 ## Repository map
 
 | Path | What it holds |
@@ -102,5 +91,5 @@ them, and the pipeline that builds, tests and ships both.
 - **Commits and pull requests:** carry no AI attribution. No `Co-Authored-By` lines naming an AI, and no "generated with" footer.
 - **Comments:** write one only where the reason is not obvious from the code, and keep it next to that code. No narration of other files, and no comment that restates the next line.
 - **YAML and Dockerfiles:** workflows and Dockerfiles carry no comments.
-- **Secrets:** never print a token, key or password, and never put one on a command line. Pass secrets through the environment.
+- **Secrets:** never print a token, key or password, and never put one on a command line. Pass secrets through the environment. If a secret appears in the conversation, or in output you are reading, warn the user that it was shared and must be rotated.
 - **Pull requests:** describe what changed and why, and say what was verified and what was not, including anything that could not be run here.

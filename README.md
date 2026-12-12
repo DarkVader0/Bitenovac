@@ -137,9 +137,6 @@ get in touch with the maintainers by opening an issue on the repository before y
 
 ## Documentation
 
-- [`AGENTS.md`](AGENTS.md): instructions for coding agents, with the repository map, the build and
-  test commands, the CI and coverage rules, and the coding conventions. `CLAUDE.md` and
-  `.github/copilot-instructions.md` point to it.
 - [`docs/Local_RemoteBuildTool_Setup.md`](docs/Local_RemoteBuildTool_Setup.md): setting up a runner
   machine, daily operation, updates and removal.
 - [`src/RemoteBuildTool/Bitenovac.RemoteBuildTool/README.md`](src/RemoteBuildTool/Bitenovac.RemoteBuildTool/README.md):
@@ -152,4 +149,4 @@ get in touch with the maintainers by opening an issue on the repository before y
 
 ## License
 
-See [LICENSE](LICENSE).
+Bitenovac is released under the [MIT License](LICENSE).
