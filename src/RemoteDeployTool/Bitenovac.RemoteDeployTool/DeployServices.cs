@@ -27,7 +27,7 @@ internal sealed record DeployServices
     /// <summary>
     /// Gets how long staging is given to serve a deployment before the deployment is rolled back.
     /// </summary>
-    public TimeSpan StagingPatience { get; init; } = TimeSpan.FromMinutes(3);
+    public TimeSpan StagingPatience { get; init; } = TimeSpan.FromSeconds(90);
 
     /// <summary>
     /// Gets how long to wait between two checks of staging.
