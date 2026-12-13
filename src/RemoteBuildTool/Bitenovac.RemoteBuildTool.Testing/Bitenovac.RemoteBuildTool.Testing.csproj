@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
 
     <PropertyGroup>
-        <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
         <RootNamespace>Bitenovac.RemoteBuildTool.Testing</RootNamespace>
     </PropertyGroup>
 

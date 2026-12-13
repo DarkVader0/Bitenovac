@@ -5,7 +5,6 @@
         <RootNamespace>Bitenovac.RemoteDeployTool</RootNamespace>
         <IsPackable>false</IsPackable>
         <IsPublishable>true</IsPublishable>
-        <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
         <PublishAsSingleFile>true</PublishAsSingleFile>
         <PublishBundle>deploy</PublishBundle>
         <BundleFileName>remotedeploytool</BundleFileName>

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+        <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="Bitenovac.RemoteBuildTool.Core.Unit.Tests"/>
