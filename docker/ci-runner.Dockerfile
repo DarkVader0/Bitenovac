@@ -50,6 +50,7 @@ ENV DOTNET_ROOT=/usr/share/dotnet \
 FROM sdk
 
 COPY runner/tools/ /opt/remotebuildtool/
+COPY runner/deploy-tools/ /opt/remotedeploytool/
 
 ENV PATH="/opt/remotebuildtool:${PATH}"
 

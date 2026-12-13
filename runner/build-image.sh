@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 #
 # Builds the runner image, with the RemoteBuildTool tools in it: remotebuildtool and
-# remotebuildtool-service, standalone executables taken from runner/tools.
+# remotebuildtool-service, standalone executables taken from runner/tools; and the RemoteDeployTool
+# executable, taken from runner/deploy-tools.
 #
 # Usage:
 #   bash runner/build-image.sh [--drop [DROP]] [docker build options...]
 #
 # Options:
-#   --drop [DROP]   Take the tools from an Official drop on this machine, for example
+#   --drop [DROP]   Take the RemoteBuildTool tools from an Official drop on this machine, for example
 #                   2026.10.11.001. Without a name, from the newest drop.
 #
-# The release to install is <VersionPrefix> in src/RemoteBuildTool/Directory.Build.props. A runner
-# bundle carries the tools at that version. A checkout does not: there, without --drop, they are
-# downloaded from that version's runner bundle on the repository's GitHub Releases page.
+# The releases to install are <VersionPrefix> in src/RemoteBuildTool/Directory.Build.props, and the one
+# in src/RemoteDeployTool/Directory.Build.props. A runner bundle carries the RemoteBuildTool tools at
+# that version; a deploy bundle carries RemoteDeployTool at its version. A checkout has neither: without
+# --drop, the RemoteBuildTool tools are downloaded from their runner bundle on the repository's GitHub
+# Releases page, and RemoteDeployTool always from its deploy bundle there.
 
 set -euo pipefail
 
@@ -22,6 +25,7 @@ source "${REPO_ROOT}/runner/lib/common.sh"
 
 readonly DOCKERFILE="${REPO_ROOT}/docker/ci-runner.Dockerfile"
 readonly TOOLS_DIR="${REPO_ROOT}/runner/tools"
+readonly DEPLOY_TOOLS_DIR="${REPO_ROOT}/runner/deploy-tools"
 readonly TOOL_PROPS="${REPO_ROOT}/src/RemoteBuildTool/Directory.Build.props"
 readonly DROP_PATTERN='^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]{3}$'
 
@@ -50,8 +54,12 @@ sdk_version="$(sdk_version_in "${REPO_ROOT}")"
 tool_version="$(tool_version_in "${REPO_ROOT}")"
 [[ -n "${tool_version}" ]] || fail "Could not read <VersionPrefix> from ${TOOL_PROPS}."
 
+deploy_version="$(deploy_version_in "${REPO_ROOT}")"
+[[ -n "${deploy_version}" ]] || fail "Could not read <VersionPrefix> from src/RemoteDeployTool/Directory.Build.props."
+
 work=""
-trap '[[ -z "${work}" ]] || rm -rf "${work}"' EXIT
+deploy_work=""
+trap '[[ -z "${work}" ]] || rm -rf "${work}"; [[ -z "${deploy_work}" ]] || rm -rf "${deploy_work}"' EXIT
 
 replace_tools() {
     rm -rf "${TOOLS_DIR}"
@@ -89,12 +97,18 @@ tools_from_drop() {
     replace_tools "${work}"
 }
 
-tools_from_release() {
+repository_url() {
     local repository="${REPOSITORY:-}"
     [[ -n "${repository}" ]] || repository="$(git -C "${REPO_ROOT}" remote get-url origin 2> /dev/null || true)"
     repository="$(printf '%s\n' "${repository}" | sed -E 's|^git@github\.com:|https://github.com/|; s|\.git$||; s|/$||')"
     [[ -n "${repository}" ]] \
-        || fail "${TOOLS_DIR} does not hold the RemoteBuildTool tools, and there is no repository to download them from. Pass --drop, or set REPOSITORY in ${CONFIG_FILE}."
+        || fail "The tools cannot be downloaded: there is no repository to download them from. Set REPOSITORY in ${CONFIG_FILE}."
+    printf '%s\n' "${repository}"
+}
+
+tools_from_release() {
+    local repository
+    repository="$(repository_url)"
 
     local name="bitenovac-runner-${tool_version}"
     local url="${repository}/releases/download/${name}"
@@ -113,6 +127,29 @@ tools_from_release() {
     replace_tools "${work}/runner/tools"
 }
 
+deploy_tool_from_release() {
+    local repository
+    repository="$(repository_url)"
+
+    local name="bitenovac-deploy-${deploy_version}"
+    local url="${repository}/releases/download/${name}"
+
+    deploy_work="$(mktemp -d)"
+    printf 'Downloading RemoteDeployTool %s from %s\n' "${deploy_version}" "${url}" >&2
+    curl -fsSL -o "${deploy_work}/${name}.tar.gz" "${url}/${name}.tar.gz" \
+        && curl -fsSL -o "${deploy_work}/${name}.tar.gz.sha256" "${url}/${name}.tar.gz.sha256" \
+        || fail "RemoteDeployTool ${deploy_version} has no deploy bundle at ${repository}/releases. Publish it first with the Deploy RemoteDeployTool workflow."
+    (cd "${deploy_work}" && sha256sum --check --quiet "${name}.tar.gz.sha256") \
+        || fail "${name}.tar.gz does not match its checksum."
+
+    tar -xzf "${deploy_work}/${name}.tar.gz" -C "${deploy_work}" runner/deploy-tools \
+        || fail "${name}.tar.gz carries no RemoteDeployTool."
+
+    rm -rf "${DEPLOY_TOOLS_DIR}"
+    mkdir -p "${DEPLOY_TOOLS_DIR}"
+    cp -r "${deploy_work}/runner/deploy-tools/." "${DEPLOY_TOOLS_DIR}/"
+}
+
 if [[ "${from_drop}" == true ]]; then
     tools_from_drop
 elif ! has_tools "${TOOLS_DIR}"; then
@@ -121,6 +158,10 @@ fi
 
 has_tools "${TOOLS_DIR}" \
     || fail "${TOOLS_DIR} does not hold remotebuildtool and remotebuildtool-service."
+
+deploy_tool_from_release
+[[ -x "${DEPLOY_TOOLS_DIR}/remotedeploytool" ]] \
+    || fail "${DEPLOY_TOOLS_DIR} does not hold remotedeploytool."
 
 readonly CANDIDATE="bitenovac-remotebuildtool-runner:${sdk_version}-${tool_version}"
 
