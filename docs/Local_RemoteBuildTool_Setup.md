@@ -260,7 +260,8 @@ versions in `Directory.Packages.props` wait for the switch back to packages.
 2. Wait for the next Official build, or run one: Actions → Official → Run workflow. The packages
    keep the library version rather than the date.
 3. Publish them from that drop: Actions → Deploy DecompressionAlgorithmLibraries, or Deploy
-   DecompressionCalculatorLibraries → Run workflow. Leave the drop empty for the newest one.
+   DecompressionCalculatorLibraries → Run workflow. Leave the drop empty for the newest one. GitHub
+   holds the run until you approve it, on the `nuget` environment.
    Packages nuget.org already has at that version are skipped, so a run that stopped part way can
    be run again; a run in which every package is already published fails, as the version was not
    bumped.
@@ -309,9 +310,19 @@ A new machine gets the installer from the release, the same way as every other m
 The Web app is a static site on GitHub Pages, served from the root of its own domain. Every
 Official drop holds it, published, under `apps/Bitenovac.DecompressionCalculator.Web`.
 
-1. Wait for the next Official build, or run one: Actions → Official → Run workflow.
-2. Publish it from that drop: Actions → Deploy web → Run workflow. Leave the drop empty for the
-   newest one. Installed copies offer the new version with a Reload banner on their next visit.
+The normal path goes through staging:
+
+1. Every successful Official run puts its drop through staging: **Deploy web to staging** runs by
+   itself, deploys the newest drop to `planner-staging`, and checks that staging serves it. If the
+   check fails, staging is rolled back to the last drop it served. See
+   [Deploying from drops](#deploying-from-drops).
+2. Check staging. Its address is `STAGING_URL` in the repository variables.
+3. Publish it to GitHub Pages: Actions → **Promote web from staging** → Run workflow. It publishes
+   the drop staging is serving, and waits for your approval on the `github-pages` environment.
+   Installed copies offer the new version with a Reload banner on their next visit.
+
+**Deploy web** publishes the newest drop straight to Pages, without staging. Use it only when staging
+should be skipped on purpose.
 
 The workflow has RemoteDeployTool copy the site out of the drop and add what Pages needs:
 `.nojekyll`, so the `_framework` folder is served, and a `404.html` copy of `index.html`, so a
@@ -345,6 +356,12 @@ Every deploy workflow runs `deploy/remotedeploytool.sh`, which runs
 with the drops mounted read-only. The tool is installed from the drop being deployed, so each drop is
 deployed by the RemoteDeployTool built with it, and nothing comes from a feed. A drop made before
 RemoteDeployTool existed cannot be deployed this way: run Official once first.
+
+Staging is the only target that rolls back by itself. After each successful Official run, **Deploy
+web to staging** deploys the newest drop, checks that `planner-staging` serves it, and on failure
+redeploys the last drop staging served, as [RemoteDeployTool](../src/RemoteDeployTool/Bitenovac.RemoteDeployTool/README.md#staging-and-rolling-back)
+describes. The job allows 8 minutes, so the check and the rollback both finish. A rollback that is not
+served is recorded as failed, and the run ends red.
 
 Every deployment is recorded in the ledger, kept in the telemetry volume as the `deployment` table.
 To see what is where, or what changed between two drops (Ubuntu):
@@ -658,8 +675,9 @@ systemctl list-units 'actions.runner.*' --no-pager
 sudo bash runner/service.sh logs
 ```
 
-**Going back.** There is no automatic rollback. Download an older release by its tag (step 2) and
-run step 3 from its folder.
+**Going back.** This applies to the runner, not to the staging site, which rolls back by itself (see
+[Deploying from drops](#deploying-from-drops)). To return the runner to an older release, download it
+by its tag (step 2) and run step 3 from its folder.
 
 ---
 
