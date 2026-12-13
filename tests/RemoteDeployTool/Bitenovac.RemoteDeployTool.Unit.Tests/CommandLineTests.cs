@@ -83,6 +83,7 @@ public sealed class CommandLineTests
     [InlineData("record", "github-pages")]
     [InlineData("status", "extra")]
     [InlineData("cloudflare")]
+    [InlineData("release-bundle", "deploy", "extra")]
     public void Run_ShouldFailNamingWhatWasGiven_WhenItIsNotACommand(params string[] arguments)
     {
         // Arrange

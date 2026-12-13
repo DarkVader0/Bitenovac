@@ -128,8 +128,8 @@ internal sealed class DotNetToolchain(string repositoryRoot, IMsBuildRunner msBu
         {
             var name = Path.GetFileNameWithoutExtension(entry.ProjectPath);
 
-            if (DeploymentOf(entry) == Deployment.Publish
-                && entry.Properties.GetValueOrDefault(PublishBundleProperty, "") is { Length: > 0 } bundle)
+            var bundle = entry.Properties.GetValueOrDefault(PublishBundleProperty, "");
+            if (DeploymentOf(entry) == Deployment.Publish && bundle.Length > 0)
             {
                 if (!bundles.TryGetValue(bundle, out var members))
                     bundles[bundle] = members = [];
