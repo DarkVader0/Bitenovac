@@ -5,6 +5,8 @@
         <RootNamespace>Bitenovac.RemoteBuildTool</RootNamespace>
         <IsPackable>false</IsPackable>
         <IsPublishable>true</IsPublishable>
+        <PublishBundle>runner</PublishBundle>
+        <BundleFileName>remotebuildtool</BundleFileName>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
