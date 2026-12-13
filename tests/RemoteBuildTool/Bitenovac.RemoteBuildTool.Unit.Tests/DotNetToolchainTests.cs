@@ -220,6 +220,102 @@ public sealed class DotNetToolchainTests
     }
 
     [Fact]
+    public void Publish_ShouldBuildEachDeclaredBundleIntoTheDrop_WhenProjectsDeclareOne()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        TestFactory.WriteFile(directory.Combine("bundles.json"), "{\"deploy\":{\"destination\":\"runner/deploy-tools\",\"files\":[]}}");
+        TestFactory.WriteFile(directory.Combine("drop/apps/Deploy/Deploy"), "tool");
+        TestFactory.WriteFile(directory.Combine("drop/apps/Runner/Runner"), "other");
+        var options = TestFactory.TelemetryOptions(directory);
+        using var toolchain = new DotNetToolchain(directory.Path, new FakeMsBuild());
+        var output = new CapturedOutput();
+        var stage = StageRecorder.Start(options, output.Pipeline, "release");
+        PlanEntry[] entries =
+        [
+            Entry(directory, "src/Deploy/Deploy.csproj", Bundled("deploy", "1.0.0", "remotedeploytool")),
+            Entry(directory, "src/Runner/Runner.csproj", Bundled("deploy", "1.0.0")),
+        ];
+
+        // Act
+        var exitCode = toolchain.Publish(options, entries, "2026.10.14.001", directory.Combine("drop"), output.Pipeline, stage);
+        stage.Complete(exitCode);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("--- bundle deploy: bitenovac-deploy-1.0.0.tar.gz", output.Out, StringComparison.Ordinal);
+        Assert.True(File.Exists(directory.Combine("drop/bundles/bitenovac-deploy-1.0.0.tar.gz")));
+    }
+
+    [Fact]
+    public void Publish_ShouldFail_WhenABundleIsNotDefined()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        TestFactory.WriteFile(directory.Combine("drop/apps/Deploy/Deploy"), "tool");
+        var options = TestFactory.TelemetryOptions(directory);
+        using var toolchain = new DotNetToolchain(directory.Path, new FakeMsBuild());
+        var output = new CapturedOutput();
+        var stage = StageRecorder.Start(options, output.Pipeline, "release");
+        PlanEntry[] entries = [Entry(directory, "src/Deploy/Deploy.csproj", Bundled("deploy", "1.0.0", "remotedeploytool"))];
+
+        // Act
+        var exitCode = toolchain.Publish(options, entries, "2026.10.14.001", directory.Combine("drop"), output.Pipeline, stage);
+        stage.Complete(exitCode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("bundle deploy is declared by a project but not defined in bundles.json.", output.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Publish_ShouldFail_WhenTheBundleDefinitionsAreNotJson()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        TestFactory.WriteFile(directory.Combine("bundles.json"), "not json");
+        TestFactory.WriteFile(directory.Combine("drop/apps/Deploy/Deploy"), "tool");
+        var options = TestFactory.TelemetryOptions(directory);
+        using var toolchain = new DotNetToolchain(directory.Path, new FakeMsBuild());
+        var output = new CapturedOutput();
+        var stage = StageRecorder.Start(options, output.Pipeline, "release");
+        PlanEntry[] entries = [Entry(directory, "src/Deploy/Deploy.csproj", Bundled("deploy", "1.0.0", "remotedeploytool"))];
+
+        // Act
+        var exitCode = toolchain.Publish(options, entries, "2026.10.14.001", directory.Combine("drop"), output.Pipeline, stage);
+        stage.Complete(exitCode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("bundles.json is not valid JSON", output.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Publish_ShouldFail_WhenABundleMixesVersions()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        TestFactory.WriteFile(directory.Combine("bundles.json"), "{\"deploy\":{\"destination\":\"runner/deploy-tools\",\"files\":[]}}");
+        var options = TestFactory.TelemetryOptions(directory);
+        using var toolchain = new DotNetToolchain(directory.Path, new FakeMsBuild());
+        var output = new CapturedOutput();
+        var stage = StageRecorder.Start(options, output.Pipeline, "release");
+        PlanEntry[] entries =
+        [
+            Entry(directory, "src/Deploy/Deploy.csproj", Bundled("deploy", "1.0.0")),
+            Entry(directory, "src/Runner/Runner.csproj", Bundled("deploy", "2.0.0")),
+        ];
+
+        // Act
+        var exitCode = toolchain.Publish(options, entries, "2026.10.14.001", directory.Combine("drop"), output.Pipeline, stage);
+        stage.Complete(exitCode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("bundle deploy mixes versions", output.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Publish_ShouldStop_WhenAProjectFailsToDeploy()
     {
         // Arrange
@@ -366,6 +462,9 @@ public sealed class DotNetToolchainTests
     }
 
     private static Dictionary<string, string> Executable => new() { ["OutputType"] = "Exe" };
+
+    private static Dictionary<string, string> Bundled(string bundle, string version, string fileName = "") =>
+        new() { ["OutputType"] = "Exe", ["PublishBundle"] = bundle, ["VersionPrefix"] = version, ["BundleFileName"] = fileName };
 
     private static EvaluatedProject Project(TemporaryDirectory directory, string relativePath) =>
         new(
