@@ -1,0 +1,43 @@
+name: Deploy bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle:
+        description: The bundle to release, runner or deploy.
+        required: true
+        type: choice
+        options:
+          - runner
+          - deploy
+      drop:
+        description: Official drop to release the bundle from, for example 2026.10.11.001. Empty for the newest.
+        required: false
+        default: ''
+
+concurrency:
+  group: deploy_bundle_${{ inputs.bundle }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Deploy
+    runs-on: [self-hosted, linux, x64, bitenovac]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Release the bundle
+        env:
+          BUNDLE: ${{ inputs.bundle }}
+          DROP: ${{ inputs.drop }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -n "${DROP}" ]]; then
+            bash deploy/remotedeploytool.sh release-bundle "${BUNDLE}" --drop "${DROP}"
+          else
+            bash deploy/remotedeploytool.sh release-bundle "${BUNDLE}"
+          fi
