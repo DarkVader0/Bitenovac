@@ -319,6 +319,13 @@ install -d -m 0755 -o "${run_as}" -g "${run_as}" /var/lib/remotebuildtool
 log "Building bitenovac-remotebuildtool-runner:${sdk_version} (.NET SDK ${sdk_version}, RemoteBuildTool)"
 bash "${REPO_ROOT}/runner/build-image.sh"
 
+tool_version="$(tool_version_in "${REPO_ROOT}")"
+bash "${REPO_ROOT}/runner/images.sh" promote "bitenovac-remotebuildtool-runner:${sdk_version}-${tool_version}"
+if ! bash "${REPO_ROOT}/runner/images.sh" check; then
+    bash "${REPO_ROOT}/runner/images.sh" revert
+    fail "The new image does not run its tools; the previous image is current again."
+fi
+
 # ------------------------------------------------------------------------------------- share ----
 
 log "NFS share"
@@ -499,6 +506,9 @@ JSON
 
     bash "${REPO_ROOT}/runner/service.sh" start > /dev/null
     ok "remotebuildtool-service is running; follow it with: sudo bash runner/service.sh logs"
+elif [[ -r /etc/remotebuildtool/.env ]]; then
+    bash "${REPO_ROOT}/runner/service.sh" start > /dev/null
+    ok "remotebuildtool-service keeps its settings and runs on the new image"
 else
     warn "no --api-token: the RemoteBuildTool service is not installed, so nothing fills main"
 fi
