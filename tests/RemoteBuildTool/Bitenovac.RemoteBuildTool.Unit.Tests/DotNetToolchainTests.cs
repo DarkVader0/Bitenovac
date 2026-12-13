@@ -316,6 +316,27 @@ public sealed class DotNetToolchainTests
     }
 
     [Fact]
+    public void Publish_ShouldPublishASingleFileApplication_WhenTheProjectAsksForOne()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        var options = TestFactory.TelemetryOptions(directory);
+        var msBuild = new FakeMsBuild();
+        using var toolchain = new DotNetToolchain(directory.Path, msBuild);
+        var output = new CapturedOutput();
+        var stage = StageRecorder.Start(options, output.Pipeline, "release");
+        PlanEntry[] entries = [Entry(directory, "src/Tool/Tool.csproj", new() { ["OutputType"] = "Exe", ["PublishAsSingleFile"] = "true" })];
+
+        // Act
+        var exitCode = toolchain.Publish(options, entries, "2026.10.14.001", directory.Combine("drop"), output.Pipeline, stage);
+        stage.Complete(exitCode);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Equal(["restore", "build", "publish Tool"], msBuild.Calls);
+    }
+
+    [Fact]
     public void Publish_ShouldStop_WhenAProjectFailsToDeploy()
     {
         // Arrange

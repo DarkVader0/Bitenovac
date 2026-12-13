@@ -6,14 +6,11 @@
         <IsPackable>false</IsPackable>
         <IsPublishable>true</IsPublishable>
         <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+        <PublishAsSingleFile>true</PublishAsSingleFile>
         <PublishBundle>runner</PublishBundle>
         <BundleFileName>remotebuildtool-service</BundleFileName>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
-        <SelfContained>true</SelfContained>
-        <PublishSingleFile>true</PublishSingleFile>
-    </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\Bitenovac.RemoteBuildTool\Bitenovac.RemoteBuildTool.csproj"/>
