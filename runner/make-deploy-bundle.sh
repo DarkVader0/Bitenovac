@@ -69,8 +69,8 @@ docker run \
             DROP="$(ls -1 /mnt/official | grep -E "^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]{3}$" | sort | tail -n 1 || true)"
             [[ -n "${DROP}" ]] || { echo "error: there are no drops on this machine." >&2; exit 1; }
         fi
-        tool="/mnt/official/${DROP}/tools/remotedeploytool"
-        [[ -x "${tool}" ]] || { echo "error: drop ${DROP} holds no RemoteDeployTool." >&2; exit 1; }
+        tool="/mnt/official/${DROP}/apps/Bitenovac.RemoteDeployTool/Bitenovac.RemoteDeployTool"
+        [[ -x "${tool}" ]] || { echo "error: drop ${DROP} has no published RemoteDeployTool under apps/." >&2; exit 1; }
         echo "Taking RemoteDeployTool from drop ${DROP}" >&2
         cp "${tool}" /stage/runner/deploy-tools/remotedeploytool
     '
