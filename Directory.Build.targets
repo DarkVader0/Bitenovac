@@ -19,4 +19,11 @@
         <PublishRepositoryUrl>true</PublishRepositoryUrl>
     </PropertyGroup>
 
+    <!-- A single-file publish reuses the Release build, whose runtime configuration names a shared
+         framework. It is written again here for a self-contained app, or the published tool cannot start. -->
+    <Target Name="WriteSelfContainedRuntimeConfiguration"
+            BeforeTargets="PrepareForPublish"
+            DependsOnTargets="GenerateBuildRuntimeConfigurationFiles"
+            Condition="'$(PublishSingleFile)' == 'true' AND '$(SelfContained)' == 'true' AND '$(NoBuild)' == 'true'"/>
+
 </Project>
