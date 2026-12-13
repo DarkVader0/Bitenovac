@@ -21,38 +21,69 @@ internal static class CommandLine
         services ??= new DeployServices();
         try
         {
-            return args switch
-            {
-                [] => Usage(output, 1),
-                ["drops"] => ListDrops(options, output),
-                ["status"] => Status(options, output),
-                ["show"] => Show(options, null, output),
-                ["show", var drop] => Show(options, drop, output),
-                ["changes", var from] => Changes(options, from, null, output),
-                ["changes", var from, var to] => Changes(options, from, to, output),
-                ["nuget", .. var rest] => NuGet(options, rest, output, services),
-                ["record", var target, var artifact, .. var rest] => Record(options, target, artifact, rest, output, services),
-                ["pages", var app, var site] => PagesSite.Prepare(Drops.Resolve(options, null), app, site, output),
-                ["pages", var app, var site, "--drop", var drop] => PagesSite.Prepare(Drops.Resolve(options, drop), app, site, output),
-                ["pages", var app, var site, "--from", var target] => Promote(options, target, app, site, output, read),
-                ["cloudflare", var app, .. var rest] => Cloudflare(options, app, rest, read, output, services),
-                ["pending", var drop] => StagingDeploy.Pend(options, drop, output),
-                ["auto"] => Auto(options, null, output, services),
-                ["auto", var drop] => Auto(options, drop, output, services),
-                ["manifest"] => Manifest(options, null, output),
-                ["manifest", "--drop", var drop] => Manifest(options, drop, output),
-                ["github-release"] => ReleaseBundle(options, null, output, services),
-                ["github-release", "--drop", var drop] => ReleaseBundle(options, drop, output, services),
-                ["release-bundle", var bundle] => ReleaseBundle(options, null, output, services, bundle),
-                ["release-bundle", var bundle, "--drop", var drop] => ReleaseBundle(options, drop, output, services, bundle),
-                ["--help" or "-h"] => Usage(output, 0),
-                ["--version"] => Version(output),
-                _ => Fail(output, $"'{string.Join(' ', args)}' is not a command. Run 'remotedeploytool --help'."),
-            };
+            return Dispatch(args, options, output, read, services);
         }
         catch (InvalidOperationException exception)
         {
             return Fail(output, exception.Message);
+        }
+    }
+
+    private static int Dispatch(string[] args, DeployOptions options, PipelineOutput output, Func<string, string?> read, DeployServices services)
+    {
+        var command = args.Length == 0 ? string.Empty : args[0];
+        switch (command)
+        {
+            case "" when args.Length == 0:
+                return Usage(output, 1);
+            case "drops" when args.Length == 1:
+                return ListDrops(options, output);
+            case "status" when args.Length == 1:
+                return Status(options, output);
+            case "show" when args.Length == 1:
+                return Show(options, null, output);
+            case "show" when args.Length == 2:
+                return Show(options, args[1], output);
+            case "changes" when args.Length == 2:
+                return Changes(options, args[1], null, output);
+            case "changes" when args.Length == 3:
+                return Changes(options, args[1], args[2], output);
+            case "nuget":
+                return NuGet(options, args[1..], output, services);
+            case "record" when args.Length >= 3:
+                return Record(options, args[1], args[2], args[3..], output, services);
+            case "pages" when args.Length == 3:
+                return PagesSite.Prepare(Drops.Resolve(options, null), args[1], args[2], output);
+            case "pages" when args.Length == 5 && args[3] == "--drop":
+                return PagesSite.Prepare(Drops.Resolve(options, args[4]), args[1], args[2], output);
+            case "pages" when args.Length == 5 && args[3] == "--from":
+                return Promote(options, args[4], args[1], args[2], output, read);
+            case "cloudflare" when args.Length >= 2:
+                return Cloudflare(options, args[1], args[2..], read, output, services);
+            case "pending" when args.Length == 2:
+                return StagingDeploy.Pend(options, args[1], output);
+            case "auto" when args.Length == 1:
+                return Auto(options, null, output, services);
+            case "auto" when args.Length == 2:
+                return Auto(options, args[1], output, services);
+            case "manifest" when args.Length == 1:
+                return Manifest(options, null, output);
+            case "manifest" when args.Length == 3 && args[1] == "--drop":
+                return Manifest(options, args[2], output);
+            case "github-release" when args.Length == 1:
+                return ReleaseBundle(options, null, output, services);
+            case "github-release" when args.Length == 3 && args[1] == "--drop":
+                return ReleaseBundle(options, args[2], output, services);
+            case "release-bundle" when args.Length == 2:
+                return ReleaseBundle(options, null, output, services, args[1]);
+            case "release-bundle" when args.Length == 4 && args[2] == "--drop":
+                return ReleaseBundle(options, args[3], output, services, args[1]);
+            case "--help" or "-h" when args.Length == 1:
+                return Usage(output, 0);
+            case "--version" when args.Length == 1:
+                return Version(output);
+            default:
+                return Fail(output, $"'{string.Join(' ', args)}' is not a command. Run 'remotedeploytool --help'.");
         }
     }
 
