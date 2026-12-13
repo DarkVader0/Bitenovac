@@ -33,7 +33,7 @@ public sealed class DropManifestCompatibilityTests
         var path = manifest.Write(directory.Path);
 
         // Assert
-        Assert.Equal(Expected, Lines(File.ReadAllText(path)));
+        Assert.Equal(Lines(Expected), Lines(File.ReadAllText(path)));
     }
 
     [Fact]
