@@ -43,6 +43,8 @@ internal static class CommandLine
                 ["manifest", "--drop", var drop] => Manifest(options, drop, output),
                 ["github-release"] => ReleaseBundle(options, null, output, services),
                 ["github-release", "--drop", var drop] => ReleaseBundle(options, drop, output, services),
+                ["release-bundle", var bundle] => ReleaseBundle(options, null, output, services, bundle),
+                ["release-bundle", var bundle, "--drop", var drop] => ReleaseBundle(options, drop, output, services, bundle),
                 ["--help" or "-h"] => Usage(output, 0),
                 ["--version"] => Version(output),
                 _ => Fail(output, $"'{string.Join(' ', args)}' is not a command. Run 'remotedeploytool --help'."),
@@ -164,13 +166,13 @@ internal static class CommandLine
         return 0;
     }
 
-    private static int ReleaseBundle(DeployOptions options, string? drop, PipelineOutput output, DeployServices services)
+    private static int ReleaseBundle(DeployOptions options, string? drop, PipelineOutput output, DeployServices services, string? bundle = null)
     {
         if (options.GitHubToken is null || options.GitHubRepository is null)
-            return Fail(output, "GITHUB_TOKEN and GITHUB_REPOSITORY must be set to release a runner bundle.");
+            return Fail(output, "GITHUB_TOKEN and GITHUB_REPOSITORY must be set to release a bundle.");
 
         return GitHubRelease.RunAsync(
-            Drops.Resolve(options, drop), options.GitHubRepository, options.GitHubToken, services.Http(), output, options, services.Time).GetAwaiter().GetResult();
+            Drops.Resolve(options, drop), options.GitHubRepository, options.GitHubToken, services.Http(), output, options, services.Time, bundle).GetAwaiter().GetResult();
     }
 
     // Under GitHub Actions the drop promoted is written to the step's outputs, as the workflow records it.
@@ -339,6 +341,10 @@ internal static class CommandLine
               remotedeploytool github-release [--drop <drop>]
                                                       Release a drop's runner bundle on GitHub, at the commit the
                                                       drop was built from; the newest drop by default
+              remotedeploytool release-bundle <name> [--drop <drop>]
+                                                      Release a drop's bundle <name>, such as runner or deploy, from
+                                                      its bundles/ folder, as bitenovac-<name>-<version>; the newest
+                                                      drop by default
               remotedeploytool status                 Where each artifact stands on each target, from the ledger
               remotedeploytool record <target> <artifact> [--drop <drop>] [--failed <reason>]
                                                       Record a deployment made by something else, such as a
