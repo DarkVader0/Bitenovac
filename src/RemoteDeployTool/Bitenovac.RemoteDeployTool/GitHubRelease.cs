@@ -23,7 +23,7 @@ internal static class GitHubRelease
     /// <param name="output">Where the deployment reports.</param>
     /// <param name="options">The ledger that the deployment is recorded in.</param>
     /// <param name="time">The clock the ledger is kept by.</param>
-    /// <param name="bundle">The bundle to release, such as <c>deploy</c>, from the drop's <c>bundles/</c>; the runner bundle from <c>runner/</c> when <see langword="null"/>.</param>
+    /// <param name="bundle">The bundle to release, such as <c>runner</c> or <c>deploy</c>, from the drop's <c>bundles/</c>.</param>
     /// <returns>Zero when the release was made; one otherwise.</returns>
     /// <exception cref="InvalidOperationException">
     /// The drop has no such bundle, the bundle does not match the manifest, the version is already released, or GitHub refused a request.
@@ -33,14 +33,11 @@ internal static class GitHubRelease
     /// changed by raising <c>VersionPrefix</c>, not by replacing an asset.
     /// </remarks>
     public static async Task<int> RunAsync(
-        string dropDirectory, string repository, string token, HttpClient http, PipelineOutput output, DeployOptions options, TimeProvider time, string? bundle = null)
+        string dropDirectory, string repository, string token, HttpClient http, PipelineOutput output, DeployOptions options, TimeProvider time, string bundle)
     {
         var manifest = DropManifest.Read(dropDirectory);
-        var label = bundle ?? "runner";
-        var artifact = (bundle is null
-                ? manifest.Artifacts.FirstOrDefault(candidate => candidate.Kind == DropArtifact.Runner)
-                : manifest.Artifacts.FirstOrDefault(candidate => candidate.Kind == DropArtifact.Bundle && candidate.Name == bundle))
-            ?? throw new InvalidOperationException($"drop {manifest.Version} has no {label} bundle; refresh its manifest after the bundle is made.");
+        var artifact = manifest.Artifacts.FirstOrDefault(candidate => candidate.Kind == DropArtifact.Bundle && candidate.Name == bundle)
+            ?? throw new InvalidOperationException($"drop {manifest.Version} has no {bundle} bundle; refresh its manifest after the bundle is made.");
 
         var file = Path.Combine(dropDirectory, artifact.Path);
         var digest = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(file)));
@@ -50,7 +47,7 @@ internal static class GitHubRelease
         if (manifest.Sha is null)
             throw new InvalidOperationException($"drop {manifest.Version} does not name the commit it was built from.");
 
-        var tag = bundle is null ? $"bitenovac-runner-{artifact.Version}" : $"bitenovac-{bundle}-{artifact.Version}";
+        var tag = $"bitenovac-{bundle}-{artifact.Version}";
         var target = $"github:{repository}";
         output.WriteLine($"==> Releasing {tag} from drop {manifest.Version} to {repository}");
 
@@ -60,7 +57,7 @@ internal static class GitHubRelease
             var client = Authorized(http, token);
             var existing = await client.GetAsync($"{Api}/repos/{repository}/releases/tags/{tag}");
             if (existing.IsSuccessStatusCode)
-                throw new InvalidOperationException($"{tag} is already released. Raise the VersionPrefix of the {label} bundle's projects, then run the drop again.");
+                throw new InvalidOperationException($"{tag} is already released. Raise the VersionPrefix of the {bundle} bundle's projects, then run the drop again.");
             if (existing.StatusCode != System.Net.HttpStatusCode.NotFound)
                 throw new InvalidOperationException($"could not check whether {tag} is released: HTTP {(int)existing.StatusCode}.");
 
@@ -69,7 +66,7 @@ internal static class GitHubRelease
                 tag_name = tag,
                 target_commitish = manifest.Sha,
                 name = tag,
-                body = $"The {label} bundle {artifact.Version}, built in Official drop {manifest.Version}.",
+                body = $"The {bundle} bundle {artifact.Version}, built in Official drop {manifest.Version}.",
             });
             var created = await client.PostAsync($"{Api}/repos/{repository}/releases", Json(body));
             created.EnsureSuccessStatusCode();

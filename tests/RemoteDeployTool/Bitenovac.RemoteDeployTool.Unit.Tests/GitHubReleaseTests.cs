@@ -19,7 +19,7 @@ public sealed class GitHubReleaseTests
         var output = new CapturedOutput();
 
         // Act
-        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(github), output.Pipeline, TestFactory.Options(), TimeProvider.System);
+        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(github), output.Pipeline, TestFactory.Options(), TimeProvider.System, "runner");
 
         // Assert
         Assert.Equal(0, exitCode);
@@ -43,11 +43,11 @@ public sealed class GitHubReleaseTests
         var ledger = directory.Combine("ledger");
 
         // Act
-        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub()), TestFactory.Silence(), TestFactory.Options(ledger), TimeProvider.System);
+        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub()), TestFactory.Silence(), TestFactory.Options(ledger), TimeProvider.System, "runner");
 
         // Assert
         Assert.Equal(0, exitCode);
-        Assert.Equal("2026.10.07.001", new Ledger(ledger).LastSucceeded("github:owner/repo", "bitenovac-runner")?.Drop);
+        Assert.Equal("2026.10.07.001", new Ledger(ledger).LastSucceeded("github:owner/repo", "runner")?.Drop);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class GitHubReleaseTests
         var output = new CapturedOutput();
 
         // Act
-        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(github), output.Pipeline, TestFactory.Options(), TimeProvider.System);
+        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(github), output.Pipeline, TestFactory.Options(), TimeProvider.System, "runner");
 
         // Assert
         Assert.Equal(1, exitCode);
@@ -77,7 +77,7 @@ public sealed class GitHubReleaseTests
         var output = new CapturedOutput();
 
         // Act
-        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub(tagStatus: HttpStatusCode.InternalServerError)), output.Pipeline, TestFactory.Options(), TimeProvider.System);
+        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub(tagStatus: HttpStatusCode.InternalServerError)), output.Pipeline, TestFactory.Options(), TimeProvider.System, "runner");
 
         // Assert
         Assert.Equal(1, exitCode);
@@ -94,12 +94,12 @@ public sealed class GitHubReleaseTests
         var output = new CapturedOutput();
 
         // Act
-        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub(releaseStatus: HttpStatusCode.UnprocessableEntity)), output.Pipeline, TestFactory.Options(ledger), TimeProvider.System);
+        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub(releaseStatus: HttpStatusCode.UnprocessableEntity)), output.Pipeline, TestFactory.Options(ledger), TimeProvider.System, "runner");
 
         // Assert
         Assert.Equal(1, exitCode);
         Assert.Contains("422", output.Error, StringComparison.Ordinal);
-        Assert.Null(new Ledger(ledger).LastSucceeded("github:owner/repo", "bitenovac-runner"));
+        Assert.Null(new Ledger(ledger).LastSucceeded("github:owner/repo", "runner"));
     }
 
     [Fact]
@@ -108,10 +108,10 @@ public sealed class GitHubReleaseTests
         // Arrange
         using var directory = TestFactory.Directory();
         var drop = Release(directory);
-        TestFactory.WriteFile(Path.Combine(drop, "runner", "bitenovac-runner-1.4.0.tar.gz"), "changed");
+        TestFactory.WriteFile(Path.Combine(drop, "bundles", "bitenovac-runner-1.4.0.tar.gz"), "changed");
 
         // Act
-        var act = () => GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub()), TestFactory.Silence(), TestFactory.Options(), TimeProvider.System);
+        var act = () => GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub()), TestFactory.Silence(), TestFactory.Options(), TimeProvider.System, "runner");
 
         // Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(act);
@@ -126,7 +126,7 @@ public sealed class GitHubReleaseTests
         var drop = Release(directory, bundle: false);
 
         // Act
-        var act = () => GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub()), TestFactory.Silence(), TestFactory.Options(), TimeProvider.System);
+        var act = () => GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub()), TestFactory.Silence(), TestFactory.Options(), TimeProvider.System, "runner");
 
         // Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(act);
@@ -141,7 +141,7 @@ public sealed class GitHubReleaseTests
         var drop = Release(directory, sha: null);
 
         // Act
-        var act = () => GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub()), TestFactory.Silence(), TestFactory.Options(), TimeProvider.System);
+        var act = () => GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub()), TestFactory.Silence(), TestFactory.Options(), TimeProvider.System, "runner");
 
         // Assert
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(act);
@@ -249,7 +249,7 @@ public sealed class GitHubReleaseTests
         var services = new DeployServices { Http = () => new HttpClient(new FakeGitHub()) };
 
         // Act
-        var exitCode = CommandLine.Run(["github-release", "--drop", "2026.10.07.001"], output.Pipeline, Credentials(directory.Path), services);
+        var exitCode = CommandLine.Run(["release-bundle", "runner", "--drop", "2026.10.07.001"], output.Pipeline, Credentials(directory.Path), services);
 
         // Assert
         Assert.Equal(1, exitCode);
@@ -266,7 +266,7 @@ public sealed class GitHubReleaseTests
         var services = new DeployServices { Http = () => new HttpClient(new FakeGitHub()) };
 
         // Act
-        var exitCode = CommandLine.Run(["github-release"], output.Pipeline, Credentials(directory.Path), services);
+        var exitCode = CommandLine.Run(["release-bundle", "runner"], output.Pipeline, Credentials(directory.Path), services);
 
         // Assert
         Assert.Equal(0, exitCode);
@@ -283,7 +283,7 @@ public sealed class GitHubReleaseTests
         var services = new DeployServices { Http = () => new HttpClient(new FakeGitHub()) };
 
         // Act
-        var exitCode = CommandLine.Run(["github-release", "--drop", "2026.10.07.001"], output.Pipeline, Credentials(directory.Path), services);
+        var exitCode = CommandLine.Run(["release-bundle", "runner", "--drop", "2026.10.07.001"], output.Pipeline, Credentials(directory.Path), services);
 
         // Assert
         Assert.Equal(0, exitCode);
@@ -305,7 +305,7 @@ public sealed class GitHubReleaseTests
         };
 
         // Act
-        var exitCode = CommandLine.Run(["github-release"], output.Pipeline, read);
+        var exitCode = CommandLine.Run(["release-bundle", "runner"], output.Pipeline, read);
 
         // Assert
         Assert.Equal(1, exitCode);
@@ -321,7 +321,7 @@ public sealed class GitHubReleaseTests
         var output = new CapturedOutput();
 
         // Act
-        var exitCode = CommandLine.Run(["github-release"], output.Pipeline, TestFactory.Environment(directory.Path));
+        var exitCode = CommandLine.Run(["release-bundle", "runner"], output.Pipeline, TestFactory.Environment(directory.Path));
 
         // Assert
         Assert.Equal(1, exitCode);
@@ -333,7 +333,7 @@ public sealed class GitHubReleaseTests
         var drop = directory.Combine("2026.10.07.001");
         System.IO.Directory.CreateDirectory(drop);
         if (bundle)
-            TestFactory.WriteFile(Path.Combine(drop, "runner", "bitenovac-runner-1.4.0.tar.gz"), "bundle");
+            TestFactory.WriteFile(Path.Combine(drop, "bundles", "bitenovac-runner-1.4.0.tar.gz"), "bundle");
 
         DropManifest.Describe(drop, "2026.10.07.001", sha, "100-1", TestFactory.Created).Write(drop);
         return drop;

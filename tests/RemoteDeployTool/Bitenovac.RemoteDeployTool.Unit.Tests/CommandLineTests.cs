@@ -5,13 +5,13 @@ public sealed class CommandLineTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Run_ShouldRefreshTheManifestWithTheRunnerBundle_WhenAskedFor(bool named)
+    public void Run_ShouldRefreshTheManifestWithTheBundles_WhenAskedFor(bool named)
     {
         // Arrange
         using var directory = TestFactory.Directory();
         var drop = TestFactory.Drop(directory.Path, TestFactory.Manifest("2026.10.07.001", TestFactory.App("Web", "aaa")));
         TestFactory.WriteFile(Path.Combine(drop, "apps", "Web", "index.html"), "<html/>");
-        TestFactory.WriteFile(Path.Combine(drop, "runner", "bitenovac-runner-1.4.0.tar.gz"), "bundle");
+        TestFactory.WriteFile(Path.Combine(drop, "bundles", "bitenovac-runner-1.4.0.tar.gz"), "bundle");
         var output = new CapturedOutput();
         string[] arguments = named ? ["manifest", "--drop", "2026.10.07.001"] : ["manifest"];
 
@@ -21,7 +21,7 @@ public sealed class CommandLineTests
         // Assert
         Assert.Equal(0, exitCode);
         Assert.Equal(
-            [("app", "Web"), ("runner", "bitenovac-runner")],
+            [("app", "Web"), ("bundle", "runner")],
             DropManifest.Read(drop).Artifacts.Select(artifact => (artifact.Kind, artifact.Name)));
         Assert.Contains("Refreshed the manifest of 2026.10.07.001.", output.Out, StringComparison.Ordinal);
     }
@@ -99,10 +99,6 @@ public sealed class CommandLineTests
     [InlineData("manifest", "x", "y", "z")]
     [InlineData("manifest", "x", "y", "z", "w")]
     [InlineData("manifest", "x", "y")]
-    [InlineData("github-release", "x")]
-    [InlineData("github-release", "x", "y", "z")]
-    [InlineData("github-release", "x", "y", "z", "w")]
-    [InlineData("github-release", "x", "y")]
     [InlineData("release-bundle")]
     [InlineData("release-bundle", "x", "y")]
     [InlineData("release-bundle", "x", "y", "z", "w")]

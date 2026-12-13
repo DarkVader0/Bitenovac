@@ -70,10 +70,6 @@ internal static class CommandLine
                 return Manifest(options, null, output);
             case "manifest" when args.Length == 3 && args[1] == "--drop":
                 return Manifest(options, args[2], output);
-            case "github-release" when args.Length == 1:
-                return ReleaseBundle(options, null, output, services);
-            case "github-release" when args.Length == 3 && args[1] == "--drop":
-                return ReleaseBundle(options, args[2], output, services);
             case "release-bundle" when args.Length == 2:
                 return ReleaseBundle(options, null, output, services, args[1]);
             case "release-bundle" when args.Length == 4 && args[2] == "--drop":
@@ -197,7 +193,7 @@ internal static class CommandLine
         return 0;
     }
 
-    private static int ReleaseBundle(DeployOptions options, string? drop, PipelineOutput output, DeployServices services, string? bundle = null)
+    private static int ReleaseBundle(DeployOptions options, string? drop, PipelineOutput output, DeployServices services, string bundle)
     {
         if (options.GitHubToken is null || options.GitHubRepository is null)
             return Fail(output, "GITHUB_TOKEN and GITHUB_REPOSITORY must be set to release a bundle.");
@@ -369,9 +365,6 @@ internal static class CommandLine
               remotedeploytool auto [drop]            Deploy the drops waiting for staging, or the named one, to
                                                       staging, check that it serves them, and roll back to the last
                                                       drop it served when it does not
-              remotedeploytool github-release [--drop <drop>]
-                                                      Release a drop's runner bundle on GitHub, at the commit the
-                                                      drop was built from; the newest drop by default
               remotedeploytool release-bundle <name> [--drop <drop>]
                                                       Release a drop's bundle <name>, such as runner or deploy, from
                                                       its bundles/ folder, as bitenovac-<name>-<version>; the newest
