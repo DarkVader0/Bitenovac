@@ -305,6 +305,20 @@ A new machine gets the installer from the release, the same way as every other m
 
 ---
 
+## Publishing the deploy tool
+
+RemoteDeployTool is released as `bitenovac-deploy-<version>`, where `<version>` is its
+`<VersionPrefix>` in `src/RemoteDeployTool/Directory.Build.props`. The release holds the executable
+and its `.sha256`. The runner image is built from it, the same way it is built from the runner bundle.
+
+1. Bump `<VersionPrefix>` in `src/RemoteDeployTool/Directory.Build.props` and merge it.
+2. Wait for the Official run that made a drop, or run one: Actions → Official → Run workflow.
+3. Actions → Deploy RemoteDeployTool → Run workflow. Leave the drop empty for the newest one. The
+   workflow builds the bundle from that drop, checks its checksum and contents, and publishes the
+   release. A version that already has a release fails the run.
+4. On the runner host, roll the image out: Actions → Roll out the runner image → Run workflow. The
+   rollout tests RemoteDeployTool in the new image, and promotes it only if the test passes.
+
 ## Publishing the Web app
 
 The Web app is a static site on GitHub Pages, served from the root of its own domain. Every
@@ -353,9 +367,10 @@ bash deploy/remotedeploytool.sh pages Bitenovac.DecompressionCalculator.Web /tmp
 
 Every deploy workflow runs `deploy/remotedeploytool.sh`, which runs
 [RemoteDeployTool](../src/RemoteDeployTool/Bitenovac.RemoteDeployTool/README.md) in the runner image
-with the drops mounted read-only. The tool is installed from the drop being deployed, so each drop is
-deployed by the RemoteDeployTool built with it, and nothing comes from a feed. A drop made before
-RemoteDeployTool existed cannot be deployed this way: run Official once first.
+with the drops mounted read-only. The tool is the RemoteDeployTool in the runner image, released as
+`bitenovac-deploy-<version>` (see [Publishing the deploy tool](#publishing-the-deploy-tool)). A drop
+carries no RemoteDeployTool, only the RemoteBuildTool tools and its manifest, so a deploy never depends
+on what a drop was built with.
 
 Staging is the only target that rolls back by itself. After each successful Official run, **Deploy
 web to staging** deploys the newest drop, checks that `planner-staging` serves it, and on failure
