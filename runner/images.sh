@@ -68,7 +68,9 @@ case "${1:-}" in
     check)
         docker run --rm --entrypoint remotebuildtool "${ALIAS}" --version > /dev/null \
             || fail "The current image does not run remotebuildtool."
-        echo "The current image runs remotebuildtool."
+        docker run --rm --entrypoint /opt/remotedeploytool/remotedeploytool "${ALIAS}" --version > /dev/null \
+            || fail "The current image does not run remotedeploytool."
+        echo "The current image runs remotebuildtool and remotedeploytool."
         ;;
     *)
         fail "Usage: images.sh promote <image> | revert | check"

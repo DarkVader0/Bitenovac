@@ -2,7 +2,8 @@
 #
 # Rolls out the RemoteBuildTool release in <VersionPrefix> to the runner image. The image is built under
 # its own tag, then proven on master before the current tag moves to it: plan and a Release build run in
-# it, and the promoted image must run remotebuildtool. A failing check moves the current tag back.
+# it, RemoteDeployTool must run in it, and the promoted image must run remotebuildtool. A failing check moves
+# the current tag back.
 #
 # Usage, on the runner host, from a checkout of the commit to roll out:
 #   bash runner/rollout.sh [docker build options...]
@@ -28,6 +29,13 @@ bash "${REPO_ROOT}/runner/build-image.sh" "$@"
 echo "==> Canary: plan and a Release build in ${CANDIDATE}"
 RUNNER_IMAGE="${CANDIDATE}" bash "${REPO_ROOT}/runner/in-container.sh" plan
 RUNNER_IMAGE="${CANDIDATE}" bash "${REPO_ROOT}/runner/in-container.sh" build Release
+
+echo "==> Canary: RemoteDeployTool in ${CANDIDATE}"
+canary_drops="$(mktemp -d)"
+trap 'rm -rf "${canary_drops}"' EXIT
+docker run --rm --entrypoint /opt/remotedeploytool/remotedeploytool "${CANDIDATE}" --version
+docker run --rm --volume "${canary_drops}:/mnt/official:ro" --env REMOTEDEPLOYTOOL_DROP_ROOT=/mnt/official \
+    --entrypoint /opt/remotedeploytool/remotedeploytool "${CANDIDATE}" drops
 
 echo "==> Promoting ${CANDIDATE}"
 bash "${REPO_ROOT}/runner/images.sh" promote "${CANDIDATE}"
