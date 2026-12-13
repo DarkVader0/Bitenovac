@@ -12,4 +12,10 @@ internal static class TelemetryTables
     public const string Machine = "machine";
     public const string CacheComparison = "cache_comparison";
     public const string Unit = "unit";
+    public const string Coverage = "coverage";
+
+    /// <summary>
+    /// The table RemoteDeployTool keeps its ledger in. RemoteBuildTool only reads it.
+    /// </summary>
+    public const string Deployment = "deployment";
 }

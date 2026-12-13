@@ -26,13 +26,15 @@ internal static class CoverageCheck
     /// <param name="location">Where the reports are.</param>
     /// <param name="output">The writer for progress and results.</param>
     /// <param name="error">The writer for anything that fails the check.</param>
+    /// <param name="merged">Called with the merged report's path once it is written.</param>
     /// <returns>0 if every gated project meets its policy; otherwise, 1.</returns>
     public static int Run(
         IReadOnlyDictionary<ProjectId, CoveragePolicy> gated,
         IReadOnlyDictionary<ProjectId, string> coverageNames,
         CoverageReportLocation location,
         TextWriter output,
-        TextWriter error)
+        TextWriter error,
+        Action<string> merged)
     {
         if (gated.Count == 0)
         {
@@ -47,8 +49,9 @@ internal static class CoverageCheck
         }
 
         output.WriteLine("==> Merging coverage reports");
-        var merged = CoverageReportGenerator.Merge(location.RepositoryRoot, location.CoverageDirectory, location.ReportDirectory, location.IncludeHtml);
-        var measuredByName = CoverageReportReader.Read(merged);
+        var report = CoverageReportGenerator.Merge(location.RepositoryRoot, location.CoverageDirectory, location.ReportDirectory, location.IncludeHtml);
+        merged(report);
+        var measuredByName = CoverageReportReader.Read(report);
 
         var measured = gated.Keys
             .Where(project => measuredByName.ContainsKey(coverageNames[project]))

@@ -1,4 +1,5 @@
 using Bitenovac.RemoteBuildTool.Commands;
+using Bitenovac.RemoteBuildTool.Telemetry;
 
 namespace Bitenovac.RemoteBuildTool.Integration.Tests;
 
@@ -11,6 +12,8 @@ public sealed class CoverageGateIntegrationTests
     {
         // Arrange
         using var fixture = FixtureRepository.Create(TestSuite.PartiallyCovering);
+        var telemetry = fixture.Combine("artifacts/telemetry");
+        fixture.With(telemetryRoot: telemetry, identity: new BuildIdentity("100-1", "PR", "docker", "host-1"));
         Assert.Equal(0, PlanCommand.Run(fixture.Options, _output.Pipeline));
         Assert.Equal(0, BuildCommand.Run(fixture.Options, "Debug", _output.Pipeline));
 
@@ -22,6 +25,8 @@ public sealed class CoverageGateIntegrationTests
         Assert.Equal(1, exitCode);
         Assert.Contains("All selected tests passed", reported, StringComparison.Ordinal);
         Assert.Contains($"FAIL {FixtureRepository.LibraryProject} is below its coverage gate", reported, StringComparison.Ordinal);
+        var coverage = TelemetryWriter.Read(telemetry, TelemetryTables.Coverage, "100-1.", TelemetryJsonContext.Default.CoverageInfo).ToList();
+        Assert.Contains(coverage, project => project.BranchPercent < 100 && project.UncoveredLines.Count + project.PartlyCoveredBranches.Count > 0);
     }
 
     [Fact]

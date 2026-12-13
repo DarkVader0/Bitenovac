@@ -13,4 +13,5 @@ namespace Bitenovac.RemoteBuildTool.Telemetry;
 [JsonSerializable(typeof(MachineSample))]
 [JsonSerializable(typeof(CacheComparisonInfo))]
 [JsonSerializable(typeof(UnitInfo))]
+[JsonSerializable(typeof(CoverageInfo))]
 internal sealed partial class TelemetryJsonContext : JsonSerializerContext;

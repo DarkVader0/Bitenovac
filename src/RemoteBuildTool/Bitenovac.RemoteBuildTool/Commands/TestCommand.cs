@@ -167,7 +167,7 @@ internal static class TestCommand
 
         int gateExitCode;
         using (stage.Measure(StagePhase.Coverage))
-            gateExitCode = RunCoverageGate(entries, coverageDirectory, options, output);
+            gateExitCode = RunCoverageGate(entries, coverageDirectory, options, output, stage);
         if (gateExitCode != 0)
             output.WriteFailure("a gated project is below its coverage policy; the lines above name it.");
 
@@ -330,7 +330,7 @@ internal static class TestCommand
         }
     }
 
-    private static int RunCoverageGate(IReadOnlyList<PlanEntry> entries, string coverageDirectory, PipelineOptions options, PipelineOutput output)
+    private static int RunCoverageGate(IReadOnlyList<PlanEntry> entries, string coverageDirectory, PipelineOptions options, PipelineOutput output, StageRecorder stage)
     {
         var gated = entries
             .Where(entry => entry.ShouldGateCoverage && !entry.ExcludeFromCoverage)
@@ -340,6 +340,14 @@ internal static class TestCommand
         var coverageNames = entries.ToDictionary(entry => new ProjectId(entry.ProjectPath), entry => entry.CoverageName);
         var location = new CoverageReportLocation(options.RepositoryRoot, coverageDirectory, options.CoverageReportDirectory("Debug"), options.CoverageHtml);
 
-        return CoverageCheck.Run(gated, coverageNames, location, output.Out, output.Error);
+        return CoverageCheck.Run(gated, coverageNames, location, output.Out, output.Error, report =>
+            stage.AddCoverage(CoverageReportReader.ReadDetails(report).Select(detail => new CoverageInfo
+            {
+                Project = detail.Package,
+                LinePercent = detail.LinePercent,
+                BranchPercent = detail.BranchPercent,
+                UncoveredLines = detail.UncoveredLines,
+                PartlyCoveredBranches = detail.PartlyCoveredBranches,
+            })));
     }
 }

@@ -1,4 +1,4 @@
--- Ready-made queries over the telemetry views build, stage, target, test, machine,
+-- Ready-made queries over the telemetry views build, stage, target, test, machine, coverage, deployment,
 -- cache_comparison and unit. Each is a view, or a table macro where it takes an argument:
 --
 --   FROM build_percentiles WHERE Queue = 'PR';
@@ -186,3 +186,111 @@ SELECT
 FROM cache_comparison
 GROUP BY BuildId, Configuration
 ORDER BY Time DESC, Configuration;
+
+-- Each project's coverage in its newest run, per queue, with how many lines and branches it left
+-- uncovered.
+CREATE VIEW coverage_latest AS
+SELECT Queue, Project, LinePercent, BranchPercent, len(UncoveredLines) AS UncoveredLines,
+    len(PartlyCoveredBranches) AS PartlyCoveredBranches, Time, BuildId, Sha
+FROM coverage
+QUALIFY row_number() OVER (PARTITION BY Queue, Project ORDER BY Time DESC) = 1
+ORDER BY Queue, Project;
+
+-- The lowest coverage each project had on each day, per queue.
+CREATE VIEW coverage_history AS
+SELECT
+    Queue,
+    Project,
+    CAST(Time AS DATE) AS Day,
+    count(*) AS Runs,
+    min(LinePercent) AS LowestLinePercent,
+    min(BranchPercent) AS LowestBranchPercent
+FROM coverage
+GROUP BY ALL
+ORDER BY Day DESC, Queue, Project;
+
+-- What one build left uncovered: one row per uncovered line and per branch not fully taken.
+CREATE MACRO coverage_gaps(id) AS TABLE
+SELECT Project, 'line' AS Kind, unnest(UncoveredLines) AS Location
+FROM coverage
+WHERE BuildId = id
+UNION ALL
+SELECT Project, 'branch' AS Kind, unnest(PartlyCoveredBranches) AS Location
+FROM coverage
+WHERE BuildId = id
+ORDER BY Project, Kind, Location;
+
+-- What each target serves now: the last deployment of each artifact that went through, beside how
+-- its last attempt ended.
+CREATE VIEW deployment_current AS
+WITH attempt AS (
+    SELECT *
+    FROM deployment
+    QUALIFY row_number() OVER (PARTITION BY Target, Artifact ORDER BY Time DESC) = 1
+), served AS (
+    SELECT *
+    FROM deployment
+    WHERE Result = 'succeeded'
+    QUALIFY row_number() OVER (PARTITION BY Target, Artifact ORDER BY Time DESC) = 1
+)
+SELECT
+    attempt.Target,
+    attempt.Artifact,
+    served."Drop" AS DropVersion,
+    served.Version,
+    served.Time AS DeployedTime,
+    attempt.Result AS LastResult,
+    attempt."Drop" AS LastDropVersion,
+    attempt.Error AS LastError,
+    attempt.Time AS LastTime
+FROM attempt
+LEFT JOIN served ON served.Target = attempt.Target AND served.Artifact = attempt.Artifact
+ORDER BY attempt.Target, attempt.Artifact;
+
+-- Deployments per target and day, with how many did not go through.
+CREATE VIEW deployments_per_day AS
+SELECT
+    Target,
+    CAST(Time AS DATE) AS Day,
+    count(*) AS Deployments,
+    count(*) FILTER (WHERE Result <> 'succeeded') AS Failed
+FROM deployment
+GROUP BY ALL
+ORDER BY Day DESC, Target;
+
+-- Rollbacks: a deployment of an older drop straight after one of a newer drop failed. The ledger
+-- does not mark a rollback, so this goes by the order of the rows. Newest first.
+CREATE VIEW deployment_rollbacks AS
+WITH ordered AS (
+    SELECT
+        *,
+        lag("Drop") OVER (PARTITION BY Target, Artifact ORDER BY Time) AS PreviousDrop,
+        lag(Result) OVER (PARTITION BY Target, Artifact ORDER BY Time) AS PreviousResult,
+        lag(Error) OVER (PARTITION BY Target, Artifact ORDER BY Time) AS PreviousError
+    FROM deployment
+)
+SELECT Time, Target, Artifact, PreviousDrop AS FailedDropVersion, PreviousError AS FailedError,
+    "Drop" AS RolledBackToDropVersion, Result, BuildId
+FROM ordered
+WHERE PreviousResult = 'failed' AND "Drop" < PreviousDrop
+ORDER BY Time DESC;
+
+-- How long each drop took from the end of the build that made it to the first time each target
+-- served it.
+CREATE VIEW deployment_lead_times AS
+WITH built AS (
+    SELECT DropVersion, min(EndTime) AS BuiltTime
+    FROM build
+    WHERE DropVersion IS NOT NULL
+    GROUP BY DropVersion
+), deployed AS (
+    SELECT "Drop" AS DropVersion, Target, Artifact, min(Time) AS DeployedTime
+    FROM deployment
+    WHERE Result = 'succeeded'
+    GROUP BY ALL
+)
+SELECT deployed.DropVersion, deployed.Target, deployed.Artifact, built.BuiltTime, deployed.DeployedTime,
+    date_diff('millisecond', built.BuiltTime, deployed.DeployedTime) AS LeadTimeMS
+FROM deployed
+LEFT JOIN built ON built.DropVersion = deployed.DropVersion
+ORDER BY deployed.DropVersion DESC, deployed.DeployedTime;
