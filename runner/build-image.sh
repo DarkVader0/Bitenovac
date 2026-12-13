@@ -146,7 +146,7 @@ deploy_tool_from_release() {
     printf 'Downloading RemoteDeployTool %s from %s\n' "${deploy_version}" "${url}" >&2
     curl -fsSL -o "${deploy_work}/${name}.tar.gz" "${url}/${name}.tar.gz" \
         && curl -fsSL -o "${deploy_work}/${name}.tar.gz.sha256" "${url}/${name}.tar.gz.sha256" \
-        || fail "RemoteDeployTool ${deploy_version} has no deploy bundle at ${repository}/releases. Publish it first with the Deploy RemoteDeployTool workflow."
+        || fail "RemoteDeployTool ${deploy_version} has no deploy bundle at ${repository}/releases. Publish it first with the Deploy bundle workflow, bundle deploy."
     (cd "${deploy_work}" && sha256sum --check --quiet "${name}.tar.gz.sha256") \
         || fail "${name}.tar.gz does not match its checksum."
 

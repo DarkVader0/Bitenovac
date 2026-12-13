@@ -296,7 +296,7 @@ to the tools.
 
 1. Wait for the Official run that made the drop, or run one: Actions → Official → Run workflow.
    Its run page shows the drop version.
-2. Actions → Deploy RemoteBuildTool → Run workflow. Leave the drop empty for the newest one. The
+2. Actions → Deploy bundle → Run workflow with bundle set to runner. Leave the drop empty for the newest one. The
    release notes name the drop. A version that already has a release fails the run: bump
    `<VersionPrefix>` in `src/RemoteBuildTool/Directory.Build.props` first.
 
@@ -313,7 +313,7 @@ and its `.sha256`. The runner image is built from it, the same way it is built f
 
 1. Bump `<VersionPrefix>` in `src/RemoteDeployTool/Directory.Build.props` and merge it.
 2. Wait for the Official run that made a drop, or run one: Actions → Official → Run workflow.
-3. Actions → Deploy RemoteDeployTool → Run workflow. Leave the drop empty for the newest one. The
+3. Actions → Deploy bundle → Run workflow with bundle set to deploy. Leave the drop empty for the newest one. The
    workflow builds the bundle from that drop, checks its checksum and contents, and publishes the
    release. A version that already has a release fails the run.
 4. On the runner host, roll the image out: Actions → Roll out the runner image → Run workflow. The
