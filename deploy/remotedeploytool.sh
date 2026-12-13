@@ -11,7 +11,7 @@
 #   bash deploy/remotedeploytool.sh pages Bitenovac.DecompressionCalculator.Web /tmp/site
 #
 # The command runs in the runner image, with the drops mounted read-only: a deployment cannot alter
-# what Official produced. RemoteDeployTool itself is installed from the drop it deploys; see
+# what Official produced. RemoteDeployTool itself comes from the runner image; see
 # deploy/lib/run-remotedeploytool.sh.
 #
 # - pages writes its site to a directory on this machine: the directory is mounted into the

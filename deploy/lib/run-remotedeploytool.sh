@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Runs RemoteDeployTool from the drop it deploys. deploy/remotedeploytool.sh runs this on the runner
-# host, with the drops where the Official workflow leaves them.
+# Runs RemoteDeployTool from the runner image, against the drops it deploys. deploy/remotedeploytool.sh
+# runs this on the runner host, with the drops where the Official workflow leaves them.
 #
 # Usage:
 #   bash deploy/lib/run-remotedeploytool.sh <command> [arguments...]
@@ -11,10 +11,10 @@
 #   GITHUB_OUTPUT                When set, the drop a deploying command deploys is written to it
 #                                as drop=<name>.
 #
-# The tool is the standalone executable the drop holds in its tools folder, so a drop is always
-# deployed by the RemoteDeployTool published with it, and nothing is installed. A command that
-# deploys from a drop and names none is given the newest explicitly, so the drop run from, the drop
-# deployed and the drop reported are one and the same.
+# The tool is the standalone executable the runner image holds, at /opt/remotedeploytool, at the
+# version of its release bundle. A drop carries no RemoteDeployTool. A command that deploys from a drop
+# and names none is given the newest explicitly, so the drop run from, the drop deployed and the drop
+# reported are one and the same.
 
 set -euo pipefail
 
@@ -51,9 +51,7 @@ fi
 
 [[ "${drop}" =~ ${DROP_PATTERN} ]] || fail "'${drop}' is not a drop name. Drops are named yyyy.MM.dd.NNN."
 
-tool="${REMOTEDEPLOYTOOL_DROP_ROOT}/${drop}/tools/remotedeploytool"
-[[ -x "${tool}" ]] \
-    || fail "Drop ${drop} holds no RemoteDeployTool; it was made before the tools were published into drops."
+tool=/opt/remotedeploytool/remotedeploytool
 
 if [[ -n "${GITHUB_OUTPUT:-}" && "${deploys}" == true ]]; then
     printf 'drop=%s\n' "${drop}" >> "${GITHUB_OUTPUT}"
