@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
+        <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
         <RootNamespace>Bitenovac.RemoteTools</RootNamespace>
         <!-- Bundled into each tool that references it; never published on its own. -->
         <IsPackable>false</IsPackable>

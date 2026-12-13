@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
+        <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
         <RootNamespace>Bitenovac.RemoteBuildTool.Testing</RootNamespace>
     </PropertyGroup>
 
