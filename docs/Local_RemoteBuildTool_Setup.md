@@ -291,8 +291,8 @@ is the RemoteBuildTool version it installs. The release holds the bundle archive
 Anyone can download it. It holds the setup scripts, the image's build files, the two pins and the
 RemoteBuildTool tools. No source code, tests, workflows or secrets.
 
-Every Official run publishes the tools and puts the bundle into the drop, as `<drop>/runner/`, next
-to the tools.
+Every Official run publishes the tools and writes the release bundles into the drop, as `<drop>/bundles/`,
+next to the published apps.
 
 1. Wait for the Official run that made the drop, or run one: Actions → Official → Run workflow.
    Its run page shows the drop version.
