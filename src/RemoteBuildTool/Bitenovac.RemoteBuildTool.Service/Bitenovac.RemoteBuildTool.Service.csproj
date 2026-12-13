@@ -5,7 +5,6 @@
         <RootNamespace>Bitenovac.RemoteBuildTool.Service</RootNamespace>
         <IsPackable>false</IsPackable>
         <IsPublishable>true</IsPublishable>
-        <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
         <PublishAsSingleFile>true</PublishAsSingleFile>
         <PublishBundle>runner</PublishBundle>
         <BundleFileName>remotebuildtool-service</BundleFileName>
