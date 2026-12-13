@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Bitenovac.RemoteBuildTool.Core.Processes;
 using Bitenovac.RemoteBuildTool.Hashing;
-using Bitenovac.RemoteBuildTool.Release;
+using Bitenovac.RemoteBuildTool.Bundles;
 using Bitenovac.RemoteBuildTool.MsBuild;
 using Bitenovac.RemoteBuildTool.Planning;
 using Bitenovac.RemoteBuildTool.Telemetry;

@@ -2,7 +2,7 @@ using System.Formats.Tar;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
-using Bitenovac.RemoteBuildTool.Release;
+using Bitenovac.RemoteBuildTool.Bundles;
 
 namespace Bitenovac.RemoteBuildTool.Unit.Tests;
 
