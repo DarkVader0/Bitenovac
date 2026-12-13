@@ -39,3 +39,5 @@ tool_version_in() { sed -n 's/.*<VersionPrefix>[[:space:]]*\([^<[:space:]]*\)[[:
 has_tools() {
     [[ -x "$1/remotebuildtool" && -x "$1/remotebuildtool-service" ]]
 }
+
+deploy_version_in() { sed -n 's/.*<VersionPrefix>[[:space:]]*\([^<[:space:]]*\)[[:space:]]*<\/VersionPrefix>.*/\1/p' "$1/src/RemoteDeployTool/Directory.Build.props" | head -n 1; }

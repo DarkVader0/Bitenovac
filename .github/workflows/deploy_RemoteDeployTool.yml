@@ -1,0 +1,50 @@
+name: Deploy RemoteDeployTool
+
+on:
+  workflow_dispatch:
+    inputs:
+      drop:
+        description: Official drop to release RemoteDeployTool from, for example 2026.10.11.001. Empty for the newest.
+        required: false
+        default: ''
+
+concurrency:
+  group: deploy_RemoteDeployTool
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Deploy
+    runs-on: [self-hosted, linux, x64, bitenovac]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the deploy bundle
+        env:
+          DROP: ${{ inputs.drop }}
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/deploy-bundle"
+          mkdir -p "${out}"
+          args=(--drop)
+          [[ -z "${DROP}" ]] || args+=("${DROP}")
+          bash runner/make-deploy-bundle.sh "${args[@]}" "${out}"
+          cd "${out}"
+          sha256sum --check --quiet bitenovac-deploy-*.tar.gz.sha256
+          tar -tzf bitenovac-deploy-*.tar.gz | grep -qx runner/deploy-tools/remotedeploytool
+
+      - name: Release the deploy bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}/deploy-bundle"
+          archive="$(ls bitenovac-deploy-*.tar.gz)"
+          tag="${archive%.tar.gz}"
+          gh release create "${tag}" "${archive}" "${archive}.sha256" \
+            --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "${tag}" \
+            --notes "RemoteDeployTool bundle, built from the drop named in the Official run."

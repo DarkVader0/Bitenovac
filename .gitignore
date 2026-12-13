@@ -21,6 +21,7 @@ artifacts/
 
 sandbox/*
 runner/tools/
+runner/deploy-tools/
 /INITIAL_PLAN.md
 /.wrangler/cache/pages.json
 /PROGRESS.md
