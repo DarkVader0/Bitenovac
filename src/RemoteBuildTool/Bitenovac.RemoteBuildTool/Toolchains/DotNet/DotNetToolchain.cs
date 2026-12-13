@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Bitenovac.RemoteBuildTool.Core.Processes;
 using Bitenovac.RemoteBuildTool.Hashing;
+using Bitenovac.RemoteBuildTool.Release;
 using Bitenovac.RemoteBuildTool.MsBuild;
 using Bitenovac.RemoteBuildTool.Planning;
 using Bitenovac.RemoteBuildTool.Telemetry;
@@ -41,6 +43,21 @@ internal sealed class DotNetToolchain(string repositoryRoot, IMsBuildRunner msBu
 
     public const string IsPublishableProperty = "IsPublishable";
     public const string PackageIdProperty = "PackageId";
+
+    /// <summary>
+    /// The name of the property that names the release bundle a project is published into.
+    /// </summary>
+    public const string PublishBundleProperty = "PublishBundle";
+
+    /// <summary>
+    /// The name of the property that holds the version a project is released at.
+    /// </summary>
+    public const string VersionPrefixProperty = "VersionPrefix";
+
+    /// <summary>
+    /// The name of the property that names the executable of a project inside its bundle.
+    /// </summary>
+    public const string BundleFileNameProperty = "BundleFileName";
 
     private MsBuildProjectEvaluator? _evaluator;
 
@@ -106,9 +123,20 @@ internal sealed class DotNetToolchain(string repositoryRoot, IMsBuildRunner msBu
         if (exitCode != 0)
             return exitCode;
 
+        var bundles = new Dictionary<string, List<BundleMember>>();
         foreach (var entry in entries)
         {
             var name = Path.GetFileNameWithoutExtension(entry.ProjectPath);
+
+            if (DeploymentOf(entry) == Deployment.Publish
+                && entry.Properties.GetValueOrDefault(PublishBundleProperty, "") is { Length: > 0 } bundle)
+            {
+                if (!bundles.TryGetValue(bundle, out var members))
+                    bundles[bundle] = members = [];
+
+                var fileName = entry.Properties.GetValueOrDefault(BundleFileNameProperty, "");
+                members.Add(new BundleMember(name, entry.Properties.GetValueOrDefault(VersionPrefixProperty, ""), Path.Combine(dropDirectory, "apps", name), fileName.Length == 0 ? null : fileName));
+            }
 
             IReadOnlyList<DeploymentStep> steps = DeploymentOf(entry) switch
             {
@@ -148,6 +176,48 @@ internal sealed class DotNetToolchain(string repositoryRoot, IMsBuildRunner msBu
                     output.WriteFailure($"could not deploy {entry.ProjectPath} (exit {result.ExitCode}).");
                     return result.ExitCode;
                 }
+            }
+        }
+
+        return BuildBundles(options.RepositoryRoot, bundles, dropDirectory, output);
+    }
+
+    private static int BuildBundles(
+        string repositoryRoot, IReadOnlyDictionary<string, List<BundleMember>> bundles, string dropDirectory, PipelineOutput output)
+    {
+        if (bundles.Count == 0)
+            return 0;
+
+        IReadOnlyDictionary<string, BundleDefinition> definitions;
+        try
+        {
+            definitions = ReleaseBundles.Read(repositoryRoot);
+        }
+        catch (JsonException exception)
+        {
+            output.WriteFailure($"{ReleaseBundles.DefinitionsFileName} is not valid JSON: {exception.Message}");
+            return 1;
+        }
+
+        var outputDirectory = Path.Combine(dropDirectory, "bundles");
+        Directory.CreateDirectory(outputDirectory);
+        foreach (var (name, members) in bundles)
+        {
+            if (!definitions.TryGetValue(name, out var definition))
+            {
+                output.WriteFailure($"bundle {name} is declared by a project but not defined in {ReleaseBundles.DefinitionsFileName}.");
+                return 1;
+            }
+
+            try
+            {
+                var archive = ReleaseBundles.Build(name, definition, members, repositoryRoot, outputDirectory);
+                output.WriteLine($"--- bundle {name}: {Path.GetFileName(archive)}");
+            }
+            catch (InvalidOperationException exception)
+            {
+                output.WriteFailure(exception.Message);
+                return 1;
             }
         }
 
