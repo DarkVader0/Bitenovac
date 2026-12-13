@@ -20,7 +20,6 @@ remotedeploytool pages <app> <site> [--drop <drop> | --from <target>]
 remotedeploytool cloudflare <app> --project <name> [--branch <branch>] [--drop <drop>]
 remotedeploytool pending <drop>                          mark a drop as waiting for staging
 remotedeploytool auto [drop]                             deploy the drops waiting for staging, check them, roll back on failure
-remotedeploytool github-release [--drop <drop>]          release a drop's runner bundle on GitHub
 remotedeploytool release-bundle <name> [--drop <drop>]   release a drop's bundle <name> (runner, deploy) on GitHub
 remotedeploytool status
 remotedeploytool record <target> <artifact> [--drop <drop>] [--failed <reason>]
@@ -134,7 +133,7 @@ through, when, on which machine and in which build.
 | `CLOUDFLARE_API_TOKEN` | none | A token that may edit Cloudflare Pages; required by `cloudflare`. |
 | `CLOUDFLARE_ACCOUNT_ID` | none | The Cloudflare account; required by `cloudflare`. |
 | `REMOTEDEPLOYTOOL_STAGING_URL` | none | Where staging is served; `auto` checks `drop.txt` there. Required by `auto`. |
-| `GITHUB_TOKEN` | none | A token that may create releases; required by `github-release` and `release-bundle`. |
+| `GITHUB_TOKEN` | none | A token that may create releases; required by `release-bundle`. |
 | `GITHUB_REPOSITORY` | none | The repository releases are made in, as `owner/name`. |
 | `NUGET_USER` | none | The NuGet user of the trusted publishing policy, for a run's identity. |
 | `ACTIONS_ID_TOKEN_REQUEST_URL` | set by GitHub | The run's identity token request, for `nuget` on nuget.org. |

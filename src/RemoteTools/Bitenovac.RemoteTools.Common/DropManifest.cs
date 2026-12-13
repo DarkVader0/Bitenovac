@@ -37,11 +37,6 @@ internal sealed record DropArtifact(string Kind, string Name, string Path, strin
     public const string Package = "package";
 
     /// <summary>
-    /// The kind of a runner bundle: the setup that installs the RemoteBuildTool tools on a runner.
-    /// </summary>
-    public const string Runner = "runner";
-
-    /// <summary>
     /// The kind of a release bundle in <c>bundles/</c>, named <c>bitenovac-&lt;name&gt;-&lt;version&gt;.tar.gz</c>.
     /// Its name is the bundle's name, such as <c>runner</c> or <c>deploy</c>.
     /// </summary>
@@ -78,18 +73,13 @@ internal sealed record DropManifest(
 
     private const string AppsDirectory = "apps";
     private const string PackagesDirectory = "packages";
-    private const string RunnerDirectory = "runner";
-    private const string RunnerBundlePrefix = "bitenovac-runner-";
-    private const string RunnerBundleSuffix = ".tar.gz";
-    private const string RunnerName = "bitenovac-runner";
     private const string BundlesDirectory = "bundles";
 
     private static readonly Regex BundleFile = new(@"^bitenovac-(?<name>[^-]+)-(?<version>.+)\.tar\.gz$", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// Describes what a drop directory holds: every directory under <c>apps/</c> as an app, every
-    /// <c>.nupkg</c> under <c>packages/</c> as a package, every <c>bitenovac-runner-*.tar.gz</c> under
-    /// <c>runner/</c> as a runner bundle, and every <c>bitenovac-&lt;name&gt;-&lt;version&gt;.tar.gz</c> under
+    /// <c>.nupkg</c> under <c>packages/</c> as a package, every <c>bitenovac-&lt;name&gt;-&lt;version&gt;.tar.gz</c> under
     /// <c>bundles/</c> as a bundle named <c>&lt;name&gt;</c>. Symbol packages are left out.
     /// </summary>
     /// <param name="dropDirectory">The drop, complete but for its manifest.</param>
@@ -119,10 +109,6 @@ internal sealed record DropManifest(
                     DropArtifact.Package, id, $"{PackagesDirectory}/{Path.GetFileName(package)}", packageVersion, FileDigest(package), fingerprints.GetValueOrDefault(id));
             });
 
-        var runners = RunnerBundles(dropDirectory)
-            .Select(bundle => new DropArtifact(
-                DropArtifact.Runner, RunnerName, $"{RunnerDirectory}/{Path.GetFileName(bundle)}", RunnerVersion(bundle), FileDigest(bundle)));
-
         var bundles = ReleaseBundles(dropDirectory)
             .Select(bundle => new DropArtifact(
                 DropArtifact.Bundle, bundle.Name, $"{BundlesDirectory}/{bundle.File}", bundle.Version, FileDigest(Path.Combine(dropDirectory, BundlesDirectory, bundle.File))));
@@ -133,7 +119,7 @@ internal sealed record DropManifest(
             sha,
             buildId,
             created,
-            [.. apps.Concat(packages).Concat(runners).Concat(bundles).OrderBy(artifact => artifact.Path, StringComparer.Ordinal)]);
+            [.. apps.Concat(packages).Concat(bundles).OrderBy(artifact => artifact.Path, StringComparer.Ordinal)]);
     }
 
     /// <summary>
@@ -206,14 +192,6 @@ internal sealed record DropManifest(
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Concat(lines))));
     }
 
-    private static IEnumerable<string> RunnerBundles(string dropDirectory)
-    {
-        var directory = Path.Combine(dropDirectory, RunnerDirectory);
-        return Directory.Exists(directory)
-            ? Directory.EnumerateFiles(directory, $"{RunnerBundlePrefix}*{RunnerBundleSuffix}").OrderBy(file => file, StringComparer.Ordinal)
-            : [];
-    }
-
     private static IEnumerable<(string File, string Name, string Version)> ReleaseBundles(string dropDirectory)
     {
         var directory = Path.Combine(dropDirectory, BundlesDirectory);
@@ -224,12 +202,6 @@ internal sealed record DropManifest(
                 .Select(bundle => (bundle.File, Name: bundle.Match.Groups["name"].Value, Version: bundle.Match.Groups["version"].Value))
                 .OrderBy(bundle => bundle.File, StringComparer.Ordinal)
             : [];
-    }
-
-    private static string RunnerVersion(string bundle)
-    {
-        var name = Path.GetFileName(bundle);
-        return name[RunnerBundlePrefix.Length..^RunnerBundleSuffix.Length];
     }
 
     // A package says who it is in the .nuspec at its root; its file name cannot be split into id
