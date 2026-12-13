@@ -98,6 +98,7 @@ internal sealed class MsBuildProjectEvaluator : IDisposable
             [DotNetToolchain.PublishBundleProperty] = project.GetPropertyValue("PublishBundle"),
             [DotNetToolchain.VersionPrefixProperty] = project.GetPropertyValue("VersionPrefix"),
             [DotNetToolchain.BundleFileNameProperty] = project.GetPropertyValue("BundleFileName"),
+            [DotNetToolchain.PublishAsSingleFileProperty] = project.GetPropertyValue("PublishAsSingleFile"),
         };
         foreach (var (targetFramework, evaluated) in perFramework)
             properties[DotNetToolchain.RunCommandOf(targetFramework)] = evaluated.GetPropertyValue("RunCommand");

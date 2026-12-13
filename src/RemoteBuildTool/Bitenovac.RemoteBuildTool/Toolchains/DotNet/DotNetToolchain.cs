@@ -58,6 +58,8 @@ internal sealed class DotNetToolchain(string repositoryRoot, IMsBuildRunner msBu
     /// The name of the property that names the executable of a project inside its bundle.
     /// </summary>
     public const string BundleFileNameProperty = "BundleFileName";
+    public const string PublishAsSingleFileProperty = "PublishAsSingleFile";
+    private const string SingleFileRuntime = "linux-x64";
 
     private MsBuildProjectEvaluator? _evaluator;
 
@@ -230,16 +232,27 @@ internal sealed class DotNetToolchain(string repositoryRoot, IMsBuildRunner msBu
         PipelineOptions options, PlanEntry entry, string name, IReadOnlyDictionary<string, string> defaultProperties, string appDirectory)
     {
         var targetFrameworks = TargetFrameworksOf(entry);
+        var properties = PublishPropertiesOf(entry, defaultProperties);
         if (targetFrameworks.Length == 0)
         {
             return [new DeploymentStep("publish", $"publish-{name}", $"{name}: publish", StagePhase.Publish, logs =>
-                msBuild.Publish(options.RepositoryRoot, entry.FullPath, defaultProperties, appDirectory, logs, targetFramework: null))];
+                msBuild.Publish(options.RepositoryRoot, entry.FullPath, properties, appDirectory, logs, targetFramework: null))];
         }
 
         return [.. targetFrameworks.Select(targetFramework => new DeploymentStep(
             "publish", $"publish-{name}-{targetFramework}", $"{name}: publish {targetFramework}", StagePhase.Publish, logs =>
-                msBuild.Publish(options.RepositoryRoot, entry.FullPath, defaultProperties, Path.Combine(appDirectory, targetFramework), logs, targetFramework)))];
+                msBuild.Publish(options.RepositoryRoot, entry.FullPath, properties, Path.Combine(appDirectory, targetFramework), logs, targetFramework)))];
     }
+
+    private static IReadOnlyDictionary<string, string> PublishPropertiesOf(PlanEntry entry, IReadOnlyDictionary<string, string> defaultProperties) =>
+        entry.Properties.GetValueOrDefault(PublishAsSingleFileProperty, "") == "true"
+            ? new Dictionary<string, string>(defaultProperties)
+            {
+                ["RuntimeIdentifier"] = SingleFileRuntime,
+                ["SelfContained"] = "true",
+                ["PublishSingleFile"] = "true",
+            }
+            : defaultProperties;
 
     private static string[] TargetFrameworksOf(PlanEntry entry) =>
         entry.Properties.GetValueOrDefault(TargetFrameworksProperty, "")
