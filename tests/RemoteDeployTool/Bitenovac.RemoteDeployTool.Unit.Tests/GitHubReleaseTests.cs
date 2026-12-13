@@ -240,6 +240,23 @@ public sealed class GitHubReleaseTests
     }
 
     [Fact]
+    public void Run_ShouldFailWithTheProblem_WhenTheDropHasNoRunnerBundle()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        Release(directory, bundle: false);
+        var output = new CapturedOutput();
+        var services = new DeployServices { Http = () => new HttpClient(new FakeGitHub()) };
+
+        // Act
+        var exitCode = CommandLine.Run(["github-release", "--drop", "2026.10.07.001"], output.Pipeline, Credentials(directory.Path), services);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("has no runner bundle", output.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Run_ShouldReleaseTheNewestDrop_WhenTheCommandNamesNone()
     {
         // Arrange
