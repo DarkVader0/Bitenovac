@@ -13,6 +13,42 @@ internal static class GitHubRelease
     private const string Api = "https://api.github.com";
 
     /// <summary>
+    /// Releases every bundle of a drop that has no release yet, and leaves alone the ones that have.
+    /// </summary>
+    /// <param name="dropDirectory">The drop.</param>
+    /// <param name="repository">The repository, as <c>owner/name</c>.</param>
+    /// <param name="token">A token that may create releases in it.</param>
+    /// <param name="http">Gives the client the requests are sent with.</param>
+    /// <param name="output">Where the deployment reports.</param>
+    /// <param name="options">The ledger that the deployments are recorded in.</param>
+    /// <param name="time">The clock the ledger is kept by.</param>
+    /// <returns>Zero when every bundle is released, by this run or an earlier one; one otherwise.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// A bundle does not match the manifest, or the drop does not name the commit it was built from.
+    /// </exception>
+    public static async Task<int> RunAllAsync(
+        string dropDirectory, string repository, string token, Func<HttpClient> http, PipelineOutput output, DeployOptions options, TimeProvider time)
+    {
+        var manifest = DropManifest.Read(dropDirectory);
+        var exitCode = 0;
+        foreach (var artifact in manifest.Artifacts.Where(candidate => candidate.Kind == DropArtifact.Bundle))
+        {
+            var tag = TagOf(artifact.Name, artifact.Version);
+            var existing = await Authorized(http(), token).GetAsync($"{Api}/repos/{repository}/releases/tags/{tag}");
+            if (existing.IsSuccessStatusCode)
+            {
+                output.WriteLine($"{tag} is already released.");
+                continue;
+            }
+
+            if (await RunAsync(dropDirectory, repository, token, http(), output, options, time, artifact.Name) != 0)
+                exitCode = 1;
+        }
+
+        return exitCode;
+    }
+
+    /// <summary>
     /// Releases a bundle of a drop: a release named for the bundle and its version, at the commit the
     /// drop was built from, with the bundle and its SHA-256 as assets.
     /// </summary>
@@ -47,7 +83,7 @@ internal static class GitHubRelease
         if (manifest.Sha is null)
             throw new InvalidOperationException($"drop {manifest.Version} does not name the commit it was built from.");
 
-        var tag = $"bitenovac-{bundle}-{artifact.Version}";
+        var tag = TagOf(bundle, artifact.Version);
         var target = $"github:{repository}";
         output.WriteLine($"==> Releasing {tag} from drop {manifest.Version} to {repository}");
 
@@ -93,6 +129,8 @@ internal static class GitHubRelease
         output.WriteLine($"Released {tag}.");
         return 0;
     }
+
+    private static string TagOf(string bundle, string? version) => $"bitenovac-{bundle}-{version}";
 
     private static HttpClient Authorized(HttpClient http, string token)
     {

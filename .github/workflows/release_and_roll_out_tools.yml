@@ -1,0 +1,56 @@
+name: Release and roll out the tools
+
+on:
+  workflow_run:
+    workflows: [Official]
+    types: [completed]
+    branches: [master]
+
+concurrency:
+  group: release_and_roll_out_tools
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    if: vars.AUTOMATIC_TOOL_ROLLOUT == 'true' && github.event.workflow_run.conclusion == 'success'
+    runs-on: [self-hosted, linux, x64, bitenovac]
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      released: ${{ steps.release.outputs.released }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Release the bundles that have no release
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash deploy/remotedeploytool.sh release-bundles | tee "${RUNNER_TEMP}/release-bundles.txt"
+          if grep -q '^Released ' "${RUNNER_TEMP}/release-bundles.txt"; then
+            echo "released=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "released=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+  roll_out:
+    name: Roll out
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: [self-hosted, linux, x64, bitenovac]
+    timeout-minutes: 60
+    environment: runner-rollout
+    concurrency:
+      group: roll_out_runner
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build, prove and promote the runner image
+        run: bash runner/rollout.sh

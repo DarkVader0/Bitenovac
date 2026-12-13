@@ -38,7 +38,7 @@ done
 # A promote deploys the drop the ledger names, so it is not one of these.
 deploys=false
 case "${args[0]}" in
-    nuget | pages | cloudflare | record | release-bundle) [[ "${promotes}" == true ]] || deploys=true ;;
+    nuget | pages | cloudflare | record | release-bundle | release-bundles) [[ "${promotes}" == true ]] || deploys=true ;;
 esac
 
 if [[ -z "${drop}" ]]; then
