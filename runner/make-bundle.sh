@@ -53,7 +53,6 @@ trap 'rm -rf "${stage}"' EXIT
 
 mkdir -p "${stage}/runner/tools"
 for file in "${tools}"/*; do
-    [[ "$(basename "${file}")" == remotedeploytool ]] && continue
     cp "${file}" "${stage}/runner/tools/"
 done
 

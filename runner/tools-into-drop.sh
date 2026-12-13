@@ -8,7 +8,7 @@
 #
 #   drop   The drop to publish into, for example 2026.10.11.001. Defaults to the newest one.
 #
-# A drop gets <drop>/tools/ with remotebuildtool, remotebuildtool-service and remotedeploytool, each a
+# A drop gets <drop>/tools/ with remotebuildtool and remotebuildtool-service, each a
 # single file, and whatever native libraries they carry beside them.
 
 set -euo pipefail
@@ -80,10 +80,9 @@ docker run \
 
         publish src/RemoteBuildTool/Bitenovac.RemoteBuildTool/Bitenovac.RemoteBuildTool.csproj Bitenovac.RemoteBuildTool remotebuildtool
         publish src/RemoteBuildTool/Bitenovac.RemoteBuildTool.Service/Bitenovac.RemoteBuildTool.Service.csproj Bitenovac.RemoteBuildTool.Service remotebuildtool-service
-        publish src/RemoteDeployTool/Bitenovac.RemoteDeployTool/Bitenovac.RemoteDeployTool.csproj Bitenovac.RemoteDeployTool remotedeploytool
 
         mkdir -p "/mnt/official/${DROP}/runner"
         bash runner/make-bundle.sh "${tools}" "/mnt/official/${DROP}/runner"
-        REMOTEDEPLOYTOOL_DROP_ROOT=/mnt/official "${tools}/remotedeploytool" manifest --drop "${DROP}" > /dev/null
+        REMOTEDEPLOYTOOL_DROP_ROOT=/mnt/official /opt/remotedeploytool/remotedeploytool manifest --drop "${DROP}" > /dev/null
         echo "Published the tools and the runner bundle into drop ${DROP}." >&2
     '
