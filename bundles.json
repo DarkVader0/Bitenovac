@@ -12,7 +12,8 @@
       "docker/ci-runner.Dockerfile.dockerignore",
       "docker/entrypoint.sh",
       "global.json",
-      "src/RemoteBuildTool/Directory.Build.props"
+      "src/RemoteBuildTool/Directory.Build.props",
+      "src/RemoteDeployTool/Directory.Build.props"
     ]
   },
   "deploy": {
