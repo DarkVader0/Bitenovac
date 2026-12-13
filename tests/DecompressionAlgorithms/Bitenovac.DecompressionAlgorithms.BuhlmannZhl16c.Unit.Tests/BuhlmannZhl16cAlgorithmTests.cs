@@ -483,9 +483,6 @@ public sealed class BuhlmannZhl16cAlgorithmTests
     }
 
 
-    private static DiveSegment[] PlanStops(double depthMeter, double bottomMinutes, DivePlanSettings settings) =>
-        [.. PlanAscent(depthMeter, bottomMinutes, settings).Where(static segment => segment.Kind == SegmentKind.Stop)];
-
     private static DiveSegment[] PlanAscent(double depthMeter, double bottomMinutes, DivePlanSettings settings)
     {
         var algorithm = new BuhlmannZhl16cAlgorithm(0.3, 0.7);

@@ -79,7 +79,7 @@ internal static class TestCommand
                 var started = Stopwatch.GetTimestamp();
                 bool reused;
                 using (stage.Measure(StagePhase.CacheRestore))
-                    reused = entry.Hit && entry.CacheTestResults && ReuseCachedResult(new ProjectId(entry.ProjectPath), configuration, name, mainStore, coverageDirectory);
+                    reused = entry.Hit && entry.CacheTestResults && ReuseCachedResult(new ProjectId(entry.ProjectPath), configuration, mainStore, coverageDirectory);
 
                 if (reused)
                 {
@@ -288,7 +288,7 @@ internal static class TestCommand
         return true;
     }
 
-    private static bool ReuseCachedResult(ProjectId project, string configuration, string name, LocalVolumeArtifactStore mainStore, string coverageDirectory)
+    private static bool ReuseCachedResult(ProjectId project, string configuration, LocalVolumeArtifactStore mainStore, string coverageDirectory)
     {
         var staging = Directory.CreateTempSubdirectory("bitenovac-remotebuildtool-reuse-").FullName;
         try
