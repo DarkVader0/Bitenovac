@@ -67,6 +67,24 @@ public sealed class DropManifestTests
     }
 
     [Fact]
+    public void Refresh_ShouldKeepTheFingerprintOfEachArtifactThatHasOne_WhenOthersHaveNone()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        TestFactory.WriteFile(directory.Combine("apps/Web/index.html"), "<html/>");
+        TestFactory.WriteFile(directory.Combine("apps/Api/Api.dll"), "api");
+        DropManifest.Describe(directory.Path, "2026.10.07.001", "abc123", "100-1", Created, new Dictionary<string, string> { ["Web"] = "web-fingerprint" }).Write(directory.Path);
+
+        // Act
+        var manifest = DropManifest.Refresh(directory.Path);
+
+        // Assert
+        Assert.Equal(
+            [("Api", null), ("Web", "web-fingerprint")],
+            manifest.Artifacts.Select(artifact => (artifact.Name, artifact.Fingerprint)));
+    }
+
+    [Fact]
     public void Refresh_ShouldAddTheRunnerBundleAndKeepTheDropsFacts_WhenTheReleaseWroteItsManifestBefore()
     {
         // Arrange
