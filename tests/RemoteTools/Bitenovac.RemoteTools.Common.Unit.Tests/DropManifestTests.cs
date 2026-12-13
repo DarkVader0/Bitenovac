@@ -47,6 +47,44 @@ public sealed class DropManifestTests
     }
 
     [Fact]
+    public void Describe_ShouldListEachBundleOfBundlesByItsNameAndVersion_WhenTheDropHasSome()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        TestFactory.WriteFile(directory.Combine("bundles/bitenovac-runner-2.0.0.tar.gz"), "runner");
+        TestFactory.WriteFile(directory.Combine("bundles/bitenovac-deploy-1.0.0.tar.gz"), "deploy");
+        TestFactory.WriteFile(directory.Combine("bundles/bitenovac-runner.tar.gz"), "unversioned");
+        TestFactory.WriteFile(directory.Combine("bundles/notes.txt"), "notes");
+
+        // Act
+        var manifest = DropManifest.Describe(directory.Path, "2026.10.07.001", null, null, Created);
+
+        // Assert
+        Assert.Equal(
+            [("bundle", "deploy", "bundles/bitenovac-deploy-1.0.0.tar.gz", "1.0.0", Sha256("deploy")),
+             ("bundle", "runner", "bundles/bitenovac-runner-2.0.0.tar.gz", "2.0.0", Sha256("runner"))],
+            manifest.Artifacts.Select(artifact => (artifact.Kind, artifact.Name, artifact.Path, artifact.Version, artifact.Sha256)));
+    }
+
+    [Fact]
+    public void Refresh_ShouldKeepTheFingerprintOfEachArtifactThatHasOne_WhenOthersHaveNone()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        TestFactory.WriteFile(directory.Combine("apps/Web/index.html"), "<html/>");
+        TestFactory.WriteFile(directory.Combine("apps/Api/Api.dll"), "api");
+        DropManifest.Describe(directory.Path, "2026.10.07.001", "abc123", "100-1", Created, new Dictionary<string, string> { ["Web"] = "web-fingerprint" }).Write(directory.Path);
+
+        // Act
+        var manifest = DropManifest.Refresh(directory.Path);
+
+        // Assert
+        Assert.Equal(
+            [("Api", null), ("Web", "web-fingerprint")],
+            manifest.Artifacts.Select(artifact => (artifact.Name, artifact.Fingerprint)));
+    }
+
+    [Fact]
     public void Refresh_ShouldAddTheRunnerBundleAndKeepTheDropsFacts_WhenTheReleaseWroteItsManifestBefore()
     {
         // Arrange

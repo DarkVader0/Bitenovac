@@ -4,7 +4,15 @@
         <OutputType>Exe</OutputType>
         <RootNamespace>Bitenovac.RemoteBuildTool</RootNamespace>
         <IsPackable>false</IsPackable>
-        <IsPublishable>false</IsPublishable>
+        <IsPublishable>true</IsPublishable>
+        <PublishBundle>runner</PublishBundle>
+        <BundleFileName>remotebuildtool</BundleFileName>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+        <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+        <SelfContained>true</SelfContained>
+        <PublishSingleFile>true</PublishSingleFile>
     </PropertyGroup>
 
     <ItemGroup>

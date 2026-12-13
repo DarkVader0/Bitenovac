@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 #
-# Publishes the RemoteBuildTool tools into an Official drop, as standalone executables, and builds the
-# runner bundle from them into <drop>/runner/. The Official workflow runs it for each drop it makes.
+# Builds the runner bundle of an Official drop into <drop>/runner/, from the RemoteBuildTool tools the
+# release published into <drop>/apps/. The Official workflow runs it for each drop it makes.
 #
 # Usage, on the runner host, from that checkout:
 #   bash runner/tools-into-drop.sh [drop]
 #
-#   drop   The drop to publish into, for example 2026.10.11.001. Defaults to the newest one.
+#   drop   The drop to bundle, for example 2026.10.11.001. Defaults to the newest one.
 #
-# A drop gets <drop>/tools/ with remotebuildtool and remotebuildtool-service, each a
-# single file, and whatever native libraries they carry beside them.
+# The release publishes RemoteBuildTool, its service and RemoteDeployTool like every other application,
+# each a single file in its own folder under apps/. This script copies the two RemoteBuildTool files out
+# under the names the runner expects, and leaves the drop's own files where the release put them.
 
 set -euo pipefail
 
@@ -34,22 +35,15 @@ docker image inspect "${IMAGE}" > /dev/null 2>&1 \
 docker volume inspect "${OFFICIAL_VOLUME}" > /dev/null 2>&1 \
     || fail "The volume ${OFFICIAL_VOLUME} does not exist. Has Official run on this machine?"
 
-docker volume inspect "${NUGET_VOLUME}" > /dev/null 2>&1 || docker volume create "${NUGET_VOLUME}" > /dev/null
-
 docker run \
     --rm \
     --init \
     --user "$(id -u):$(id -g)" \
     --volume "${OFFICIAL_VOLUME}:/mnt/official" \
-    --volume "${NUGET_VOLUME}:/cache" \
     --volume "${REPO_ROOT}:/repo" \
     --env "DROP=${drop}" \
     --env "EXPECTED_SHA=${GITHUB_SHA:-}" \
     --env HOME=/tmp \
-    --env DOTNET_CLI_HOME=/tmp \
-    --env NUGET_PACKAGES=/cache/nuget \
-    --env DOTNET_NOLOGO=true \
-    --env DOTNET_CLI_TELEMETRY_OPTOUT=true \
     --entrypoint bash \
     "${IMAGE}" -c '
         set -euo pipefail
@@ -66,23 +60,22 @@ docker run \
                 || fail "drop ${DROP} was built from ${built:-an unknown commit}; run this workflow on that commit, not ${EXPECTED_SHA}."
         fi
 
-        tools="/mnt/official/${DROP}/tools"
-        mkdir -p "${tools}"
+        apps="/mnt/official/${DROP}/apps"
+        remotebuildtool="${apps}/Bitenovac.RemoteBuildTool"
+        service="${apps}/Bitenovac.RemoteBuildTool.Service"
+        [[ -x "${remotebuildtool}/Bitenovac.RemoteBuildTool" && -x "${service}/Bitenovac.RemoteBuildTool.Service" ]] \
+            || fail "drop ${DROP} has no published RemoteBuildTool under apps/; the release did not publish it."
+
+        tools="$(mktemp -d)"
+        cp "${remotebuildtool}/Bitenovac.RemoteBuildTool" "${tools}/remotebuildtool"
+        cp "${service}/Bitenovac.RemoteBuildTool.Service" "${tools}/remotebuildtool-service"
+        for library in "${service}"/*.so; do
+            if [[ -e "${library}" ]]; then cp "${library}" "${tools}/"; fi
+        done
+
         cd /repo
-
-        publish() {
-            local project="$1" assembly="$2" name="$3" out="/tmp/publish/$3"
-            dotnet publish "${project}" -c Release -r linux-x64 --self-contained true \
-                -p:PublishSingleFile=true -p:IsPublishable=true -o "${out}" > /dev/null
-            cp -r "${out}/." "${tools}/"
-            mv "${tools}/${assembly}" "${tools}/${name}"
-        }
-
-        publish src/RemoteBuildTool/Bitenovac.RemoteBuildTool/Bitenovac.RemoteBuildTool.csproj Bitenovac.RemoteBuildTool remotebuildtool
-        publish src/RemoteBuildTool/Bitenovac.RemoteBuildTool.Service/Bitenovac.RemoteBuildTool.Service.csproj Bitenovac.RemoteBuildTool.Service remotebuildtool-service
-
         mkdir -p "/mnt/official/${DROP}/runner"
         bash runner/make-bundle.sh "${tools}" "/mnt/official/${DROP}/runner"
         REMOTEDEPLOYTOOL_DROP_ROOT=/mnt/official /opt/remotedeploytool/remotedeploytool manifest --drop "${DROP}" > /dev/null
-        echo "Published the tools and the runner bundle into drop ${DROP}." >&2
+        echo "Bundled the RemoteBuildTool tools into drop ${DROP}." >&2
     '

@@ -9,7 +9,7 @@
 # Usage:
 #   bash runner/make-bundle.sh <tools directory> [output directory]
 #
-#   tools directory      Where the tools are, for example an Official drop's tools folder.
+#   tools directory      Where the tools are: a folder holding remotebuildtool and remotebuildtool-service.
 #   output directory     Defaults to the current directory.
 #
 # Extract the archive into an empty directory on the machine, then run runner/setup-runner.sh from

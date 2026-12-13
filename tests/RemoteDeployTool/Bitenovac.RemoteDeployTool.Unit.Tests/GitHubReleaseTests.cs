@@ -7,6 +7,7 @@ namespace Bitenovac.RemoteDeployTool.Unit.Tests;
 public sealed class GitHubReleaseTests
 {
     private static readonly string Digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("bundle")));
+    private static readonly string DeployDigest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("deploy")));
 
     [Fact]
     public async Task RunAsync_ShouldReleaseTheBundleAndItsChecksum_WhenTheTagIsFree()
@@ -148,6 +149,114 @@ public sealed class GitHubReleaseTests
     }
 
     [Fact]
+    public async Task RunAsync_ShouldReleaseTheNamedBundleUnderItsName_WhenABundleIsNamed()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        var drop = ReleaseDeployBundle(directory);
+        var github = new FakeGitHub();
+        var output = new CapturedOutput();
+
+        // Act
+        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(github), output.Pipeline, TestFactory.Options(), TimeProvider.System, "deploy");
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Equal(
+            [("GET", "https://api.github.com/repos/owner/repo/releases/tags/bitenovac-deploy-1.0.0"),
+             ("POST", "https://api.github.com/repos/owner/repo/releases"),
+             ("POST", "https://uploads.test/assets?name=bitenovac-deploy-1.0.0.tar.gz"),
+             ("POST", "https://uploads.test/assets?name=bitenovac-deploy-1.0.0.tar.gz.sha256")],
+            github.Requests.Select(request => (request.Method, request.Url)));
+        Assert.Contains("\"name\":\"bitenovac-deploy-1.0.0\"", github.Requests[1].Body, StringComparison.Ordinal);
+        Assert.Contains("The deploy bundle 1.0.0, built in Official drop 2026.10.07.001.", github.Requests[1].Body, StringComparison.Ordinal);
+        Assert.Equal($"{DeployDigest}  bitenovac-deploy-1.0.0.tar.gz\n", github.Requests[3].Body);
+        Assert.Contains("Released bitenovac-deploy-1.0.0.", output.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RunAsync_ShouldRecordTheNamedBundle_WhenALedgerIsKept()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        var drop = ReleaseDeployBundle(directory);
+        var ledger = directory.Combine("ledger");
+
+        // Act
+        var exitCode = await GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub()), TestFactory.Silence(), TestFactory.Options(ledger), TimeProvider.System, "deploy");
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Equal("2026.10.07.001", new Ledger(ledger).LastSucceeded("github:owner/repo", "deploy")?.Drop);
+    }
+
+    [Fact]
+    public async Task RunAsync_ShouldThrow_WhenTheDropHasNoNamedBundle()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        var drop = Release(directory);
+
+        // Act
+        var act = () => GitHubRelease.RunAsync(drop, "owner/repo", "token", new HttpClient(new FakeGitHub()), TestFactory.Silence(), TestFactory.Options(), TimeProvider.System, "deploy");
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(act);
+        Assert.Contains("has no deploy bundle", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Run_ShouldReleaseTheNamedBundleOfTheNamedDrop_WhenTheCommandNamesBoth()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        ReleaseDeployBundle(directory);
+        var output = new CapturedOutput();
+        var services = new DeployServices { Http = () => new HttpClient(new FakeGitHub()) };
+
+        // Act
+        var exitCode = CommandLine.Run(["release-bundle", "deploy", "--drop", "2026.10.07.001"], output.Pipeline, Credentials(directory.Path), services);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Released bitenovac-deploy-1.0.0.", output.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Run_ShouldReleaseTheNamedBundleOfTheNewestDrop_WhenTheCommandNamesOnlyTheBundle()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        ReleaseDeployBundle(directory);
+        var output = new CapturedOutput();
+        var services = new DeployServices { Http = () => new HttpClient(new FakeGitHub()) };
+
+        // Act
+        var exitCode = CommandLine.Run(["release-bundle", "deploy"], output.Pipeline, Credentials(directory.Path), services);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Released bitenovac-deploy-1.0.0.", output.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Run_ShouldFailWithTheProblem_WhenTheDropHasNoRunnerBundle()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        Release(directory, bundle: false);
+        var output = new CapturedOutput();
+        var services = new DeployServices { Http = () => new HttpClient(new FakeGitHub()) };
+
+        // Act
+        var exitCode = CommandLine.Run(["github-release", "--drop", "2026.10.07.001"], output.Pipeline, Credentials(directory.Path), services);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("has no runner bundle", output.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Run_ShouldReleaseTheNewestDrop_WhenTheCommandNamesNone()
     {
         // Arrange
@@ -227,6 +336,16 @@ public sealed class GitHubReleaseTests
             TestFactory.WriteFile(Path.Combine(drop, "runner", "bitenovac-runner-1.4.0.tar.gz"), "bundle");
 
         DropManifest.Describe(drop, "2026.10.07.001", sha, "100-1", TestFactory.Created).Write(drop);
+        return drop;
+    }
+
+    private static string ReleaseDeployBundle(TemporaryDirectory directory)
+    {
+        var drop = directory.Combine("2026.10.07.001");
+        System.IO.Directory.CreateDirectory(drop);
+        TestFactory.WriteFile(Path.Combine(drop, "bundles", "bitenovac-deploy-1.0.0.tar.gz"), "deploy");
+
+        DropManifest.Describe(drop, "2026.10.07.001", "abc1234def", "100-1", TestFactory.Created).Write(drop);
         return drop;
     }
 

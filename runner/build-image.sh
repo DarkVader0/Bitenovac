@@ -87,11 +87,19 @@ tools_from_drop() {
                 DROP="$(ls -1 /mnt/official | grep -E "^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]{3}$" | sort | tail -n 1 || true)"
                 [[ -n "${DROP}" ]] || { echo "error: there are no drops on this machine." >&2; exit 1; }
             fi
-            tools="/mnt/official/${DROP}/tools"
-            [[ -x "${tools}/remotebuildtool" && -x "${tools}/remotebuildtool-service" ]] \
-                || { echo "error: drop ${DROP} has no tools. Use a drop made by an Official run that published them." >&2; exit 1; }
+            apps="/mnt/official/${DROP}/apps"
+            remotebuildtool="${apps}/Bitenovac.RemoteBuildTool"
+            service="${apps}/Bitenovac.RemoteBuildTool.Service"
+            [[ -x "${remotebuildtool}/Bitenovac.RemoteBuildTool" && -x "${service}/Bitenovac.RemoteBuildTool.Service" ]] \
+                || { echo "error: drop ${DROP} has no published RemoteBuildTool under apps/. Use a drop made by an Official run that published it." >&2; exit 1; }
             echo "Taking the RemoteBuildTool tools from drop ${DROP}" >&2
-            tar -C "${tools}" --exclude=remotedeploytool -cf - .
+            stage="$(mktemp -d)"
+            cp "${remotebuildtool}/Bitenovac.RemoteBuildTool" "${stage}/remotebuildtool"
+            cp "${service}/Bitenovac.RemoteBuildTool.Service" "${stage}/remotebuildtool-service"
+            for library in "${service}"/*.so; do
+                if [[ -e "${library}" ]]; then cp "${library}" "${stage}/"; fi
+            done
+            tar -C "${stage}" -cf - .
         ' | tar -xf - -C "${work}"
 
     replace_tools "${work}"
