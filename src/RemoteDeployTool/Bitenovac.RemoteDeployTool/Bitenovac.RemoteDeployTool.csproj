@@ -5,13 +5,12 @@
         <RootNamespace>Bitenovac.RemoteDeployTool</RootNamespace>
         <IsPackable>false</IsPackable>
         <IsPublishable>true</IsPublishable>
-        <RuntimeIdentifiers>linux-x64</RuntimeIdentifiers>
+        <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
         <PublishBundle>deploy</PublishBundle>
         <BundleFileName>remotedeploytool</BundleFileName>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
-        <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
         <SelfContained>true</SelfContained>
         <PublishSingleFile>true</PublishSingleFile>
     </PropertyGroup>
