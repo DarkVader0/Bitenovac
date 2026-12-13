@@ -2,7 +2,7 @@
 
 Deploys what a release drop holds.
 
-A [Bitenovac.RemoteBuildTool](https://www.nuget.org/packages/Bitenovac.RemoteBuildTool) release
+A [RemoteBuildTool](../../RemoteBuildTool/Bitenovac.RemoteBuildTool/README.md) release
 drops its apps and packages into a directory of its own, named by the release, such as
 `2026.10.07.001`, and writes a `manifest.json` there that lists each app and package with a
 SHA-256 of its content. RemoteDeployTool reads those manifests.
@@ -33,7 +33,7 @@ the project is built from does, so it lists what a deploy of the newer drop woul
 RemoteDeployTool is released as `bitenovac-deploy-<version>`, where the version is its
 `<VersionPrefix>`, and the runner image holds it at `/opt/remotedeploytool/remotedeploytool`. Every
 deploy workflow runs that copy, through `deploy/remotedeploytool.sh`, against the drops on the
-machine. A drop carries no RemoteDeployTool, so the version that deploys a drop is the one the image
+machine. No deploy runs the RemoteDeployTool a drop holds, so the version that deploys a drop is the one the image
 holds, not the one that built it. `remotedeploytool --version` prints the version it is.
 
 ## Pushing packages

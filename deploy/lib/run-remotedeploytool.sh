@@ -12,7 +12,7 @@
 #                                as drop=<name>.
 #
 # The tool is the standalone executable the runner image holds, at /opt/remotedeploytool, at the
-# version of its release bundle. A drop carries no RemoteDeployTool. A command that deploys from a drop
+# version of its release bundle, never the copy a drop holds. A command that deploys from a drop
 # and names none is given the newest explicitly, so the drop run from, the drop deployed and the drop
 # reported are one and the same.
 
@@ -35,8 +35,7 @@ for (( index = 0; index < ${#args[@]}; index++ )); do
     esac
 done
 
-# A promote deploys the drop the ledger names, so it is not one of these: only its tool comes from
-# the drop chosen here.
+# A promote deploys the drop the ledger names, so it is not one of these.
 deploys=false
 case "${args[0]}" in
     nuget | pages | cloudflare | record | release-bundle) [[ "${promotes}" == true ]] || deploys=true ;;

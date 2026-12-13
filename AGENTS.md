@@ -10,7 +10,7 @@ nowhere else.
 | --- | --- |
 | `src/` | The projects, grouped as above. Each folder may hold its own `Directory.Build.props`. |
 | `tests/` | Test projects, mirroring `src/` (`tests/RemoteDeployTool/...` tests `src/RemoteDeployTool/...`). |
-| `runner/` | The self-hosted runner: `setup-runner.sh` installs it, `build-image.sh` builds the CI image, `in-container.sh` runs one RBT command in a fresh container, `service.sh` controls the RBT service, `rollout.sh` and `images.sh` roll the image out and revert it, |
+| `runner/` | The self-hosted runner: `setup-runner.sh` installs it, `build-image.sh` builds the CI image, `in-container.sh` runs one RBT command in a fresh container, `service.sh` controls the RBT service, `rollout.sh` and `images.sh` roll the image out and revert it. |
 | `deploy/` | `remotedeploytool.sh`, the wrapper that runs RDT in its container on the runner host. |
 | `docker/` | The CI image (`ci-runner.Dockerfile`), its container entrypoint, and `ci-local.sh`, which runs the pull request pipeline on a developer machine. |
 | `docs/` | `Local_RemoteBuildTool_Setup.md`, the runner setup and operations guide, and `reference-scenarios/`, the domain reference. |

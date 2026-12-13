@@ -5,7 +5,7 @@ A content-hashed build cache for .NET repositories on CI.
 RemoteBuildTool fingerprints every project from its own inputs and from what it depends on. A
 project whose fingerprint is already in the shared cache is restored instead of built, and its test
 results and coverage are reused instead of run again. Only what changed is built and tested, and
-coverage is gated per project. An optional service, in its own package, keeps the cache filled
+coverage is gated per project. An optional service, a separate executable, keeps the cache filled
 from merged pull requests and records every build as queryable telemetry.
 
 ```
@@ -96,10 +96,10 @@ From the repository root, with nothing configured, the stores default to `artifa
 `artifacts/ci-pr`:
 
 ```
-dotnet remotebuildtool plan
-dotnet remotebuildtool build Debug
-dotnet remotebuildtool test Debug
-dotnet remotebuildtool promote
+remotebuildtool plan
+remotebuildtool build Debug
+remotebuildtool test Debug
+remotebuildtool promote
 ```
 
 The first run builds and tests everything and fills main. Run the four commands again without a
@@ -218,7 +218,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: dotnet tool restore
-      - run: dotnet remotebuildtool plan
+      - run: remotebuildtool plan
 
   debug:
     needs: plan
@@ -226,8 +226,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: dotnet tool restore
-      - run: dotnet remotebuildtool build Debug
-      - run: dotnet remotebuildtool test Debug
+      - run: remotebuildtool build Debug
+      - run: remotebuildtool test Debug
 
   release:
     needs: plan
@@ -235,14 +235,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: dotnet tool restore
-      - run: dotnet remotebuildtool build Release
-      - run: dotnet remotebuildtool test Release
+      - run: remotebuildtool build Release
+      - run: remotebuildtool test Release
 ```
 
 Something then has to put accepted work into main. Either:
 
 - **promote after the merge**: run the same pipeline on every push to the default branch and
-  finish with `dotnet remotebuildtool promote`; or
+  finish with `remotebuildtool promote`; or
 - **run the service** (see The service below), which promotes what a pull request's own run
   already built as soon as GitHub reports the pull request merged, without building it again.
 
@@ -258,21 +258,49 @@ run with the cache off, under the next version: the date and a counter, such as 
   `<IsPublishable>false</IsPublishable>`, published. One with several target frameworks is
   published once for each, into `apps/<name>/<framework>/`.
 - `packages/`: every other project with `<IsPackable>true</IsPackable>`, packed.
-- `tools/`: the standalone RemoteBuildTool, its service and RemoteDeployTool, published by the
-  Official run that makes the drop, after the release, not by the release itself.
+- `bundles/`: one `bitenovac-<name>-<version>.tar.gz` for each release bundle, with a `.sha256`
+  beside it. See Release bundles below.
 - `build-graph.json`: the plan the release was built from.
-- `manifest.json`: every app and package in the drop, with its version and a SHA-256, for whatever
-  deploys from it. Two drops hold the same artifact exactly when its SHA-256 matches.
+- `manifest.json`: every app, package and bundle in the drop, with its version and a SHA-256, for
+  whatever deploys from it. Two drops hold the same artifact exactly when its SHA-256 matches.
 
 The version is only a default: a project that sets its own `<VersionPrefix>` keeps it. A release
 that fails drops nothing and does not use up its number.
 
+### Release bundles
+
+A release bundle is an archive of published apps and repository files that is installed as one
+thing, such as the runner installer. A project joins a bundle with these properties:
+
+| Property | Default | Meaning |
+|---|---|---|
+| `PublishBundle` | none | The bundle the published project goes into, such as `runner`. |
+| `BundleFileName` | the project's name | The name the project's executable has inside the bundle. |
+| `PublishAsSingleFile` | `false` | Publish the project as one self-contained `linux-x64` executable, which needs no .NET runtime where it runs. |
+
+`bundles.json` at the repository root defines each bundle: `destination`, the folder inside the
+archive that the published files go into, and `files`, the repository files the archive carries at
+their own paths.
+
+```json
+{ "runner": { "destination": "runner/tools", "files": ["runner/setup-runner.sh", "global.json"] } }
+```
+
+The bundle's version is the `<VersionPrefix>` of its projects, which must all share one. Symbol
+files are left out.
+
+A single-file project is published from the Release build without building again, so the project
+and every project it references must be built for `linux-x64`. Set
+`<RuntimeIdentifier>linux-x64</RuntimeIdentifier>` in the `Directory.Build.props` of their folders,
+not in each project. Leave it off libraries that are packed for NuGet: a runtime changes the
+library that is packed.
+
 ## The service
 
-[Bitenovac.RemoteBuildTool.Service](https://www.nuget.org/packages/Bitenovac.RemoteBuildTool.Service)
+[Bitenovac.RemoteBuildTool.Service](../Bitenovac.RemoteBuildTool.Service/README.md)
 is an optional service that runs beside the self-hosted runners. It promotes merged pull requests
 into main, rebuilds main nightly, records every GitHub Actions run, and compacts telemetry for
-DuckDB. It is a separate package because DuckDB makes it large; install it at the same version as
+DuckDB. It is a separate executable because DuckDB makes it large; install it at the same version as
 this one.
 
 ## Telemetry

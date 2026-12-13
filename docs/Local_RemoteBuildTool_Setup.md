@@ -203,21 +203,17 @@ new bundle:
    RemoteBuildTool under that version, publishes the tools into the drop, and builds the bundle.
 3. Publish the bundle: see [Publishing the runner bundle](#publishing-the-runner-bundle). A version
    that is already released fails the run, so a forgotten bump cannot replace a release.
-4. On each machine, replace the installer with the new release and rebuild the image (Ubuntu):
+4. Roll the image out: Actions → Roll out the runner image → Run workflow. It builds the image
+   from the new release, health checks it, and promotes it only if the check passes. A failed
+   check leaves the current image in use.
 
-   ```bash
-   cd ~/bitenovac-runner
-   rm -f bitenovac-runner-*.tar.gz bitenovac-runner-*.tar.gz.sha256
-   gh release download --repo DarkVader0/Bitenovac --pattern 'bitenovac-runner-*'
-   sha256sum -c bitenovac-runner-*.tar.gz.sha256
-   tar -xzf bitenovac-runner-*.tar.gz
-   sudo bash runner/build-image.sh
-   ```
+A machine that was set up from the installer and has no checkout is updated by running setup again
+from the new release: see [Updating a set-up PC](#updating-a-set-up-pc).
 
 A Dockerfile or `global.json` change travels the same way, since the bundle carries both. Bump the
 version for it too: a version is released once.
 
-`build-image.sh` restarts the service on the new image. Every fingerprint includes the
+The rollout restarts the service on the new image. Every fingerprint includes the
 RemoteBuildTool version, so a new release starts from an empty cache rather than trusting what an
 older one built; so does a `global.json` or Dockerfile change. Until the nightly rebuild, pull
 requests build everything they touch. To refill the cache now instead (Ubuntu):
@@ -231,7 +227,9 @@ sudo bash runner/service.sh rebuild
 `runner/build-image.sh` also runs from a checkout, which has no `runner/tools`. It then
 downloads the bundle of the version in `src/RemoteBuildTool/Directory.Build.props` from the GitHub
 Releases page and takes the tools from it. `docker/ci-local.sh` builds its image this way. On a
-machine set up from a checkout, updating is `git pull`, then `sudo bash runner/build-image.sh`.
+machine set up from a checkout, updating is `git pull`, then `sudo bash runner/rollout.sh`, which
+is what the rollout workflow runs. `build-image.sh` alone builds the image and leaves the current
+one in use.
 
 To run what an Official drop on this machine built, before it is released (Ubuntu):
 
@@ -314,8 +312,8 @@ and its `.sha256`. The runner image is built from it, the same way it is built f
 1. Bump `<VersionPrefix>` in `src/RemoteDeployTool/Directory.Build.props` and merge it.
 2. Wait for the Official run that made a drop, or run one: Actions → Official → Run workflow.
 3. Actions → Deploy bundle → Run workflow with bundle set to deploy. Leave the drop empty for the newest one. The
-   workflow builds the bundle from that drop, checks its checksum and contents, and publishes the
-   release. A version that already has a release fails the run.
+   workflow takes the bundle that drop holds, checks its SHA-256 against the drop's manifest, and
+   publishes the release. A version that already has a release fails the run.
 4. On the runner host, roll the image out: Actions → Roll out the runner image → Run workflow. The
    rollout tests RemoteDeployTool in the new image, and promotes it only if the test passes.
 
@@ -369,8 +367,8 @@ Every deploy workflow runs `deploy/remotedeploytool.sh`, which runs
 [RemoteDeployTool](../src/RemoteDeployTool/Bitenovac.RemoteDeployTool/README.md) in the runner image
 with the drops mounted read-only. The tool is the RemoteDeployTool in the runner image, released as
 `bitenovac-deploy-<version>` (see [Publishing the deploy tool](#publishing-the-deploy-tool)). A drop
-carries no RemoteDeployTool, only the RemoteBuildTool tools and its manifest, so a deploy never depends
-on what a drop was built with.
+holds the RemoteDeployTool it built, as an artifact to release, but no deploy runs that copy, so a
+deploy never depends on what a drop was built with.
 
 Staging is the only target that rolls back by itself. After each successful Official run, **Deploy
 web to staging** deploys the newest drop, checks that `planner-staging` serves it, and on failure
@@ -440,11 +438,15 @@ Release from scratch, with no cache, and drops what can be deployed into the
 ```
 2026.10.07.001/
     packages/          one .nupkg per library
-    apps/              one published folder per app
-    tools/             the RemoteBuildTool tools, published by the same run
-    runner/            the runner bundle, made by the same run
+    apps/              one published folder per app; RemoteBuildTool, its service and RemoteDeployTool are apps
+    bundles/           the release bundles, bitenovac-runner-<version> and bitenovac-deploy-<version>, each with its .sha256
     build-graph.json   the build graph, as beside every build's logs, with the run's logs path
+    manifest.json      every app, package and bundle in the drop, with its version and SHA-256
 ```
+
+A bundle is made from the apps of the same run: every project that sets `<PublishBundle>` goes into
+the bundle it names, with the repository files `bundles.json` lists for that bundle. See
+[Releases](../src/RemoteBuildTool/Bitenovac.RemoteBuildTool/README.md#releases).
 
 The number is the date (UTC) and a counter for that day, so a second build on the same day is
 `2026.10.07.002`. A build that fails drops nothing and does not use up a number. Run one by hand
