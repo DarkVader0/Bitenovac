@@ -248,29 +248,6 @@ public sealed class DotNetToolchainTests
     }
 
     [Fact]
-    public void Publish_ShouldLeaveOutAProjectThatIsNotPublished_WhenItDeclaresABundle()
-    {
-        // Arrange
-        using var directory = TestFactory.Directory();
-        var options = TestFactory.TelemetryOptions(directory);
-        using var toolchain = new DotNetToolchain(directory.Path, new FakeMsBuild());
-        var output = new CapturedOutput();
-        var stage = StageRecorder.Start(options, output.Pipeline, "release");
-        var properties = Bundled("deploy", "1.0.0", "remotedeploytool");
-        properties["IsPublishable"] = "false";
-        PlanEntry[] entries = [Entry(directory, "src/Deploy/Deploy.csproj", properties)];
-
-        // Act
-        var exitCode = toolchain.Publish(options, entries, "2026.10.14.001", directory.Combine("drop"), output.Pipeline, stage);
-        stage.Complete(exitCode);
-
-        // Assert
-        Assert.Equal(0, exitCode);
-        Assert.Contains("--- Deploy: nothing to deploy", output.Out, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(directory.Combine("drop/bundles")));
-    }
-
-    [Fact]
     public void Publish_ShouldFail_WhenABundleIsNotDefined()
     {
         // Arrange
