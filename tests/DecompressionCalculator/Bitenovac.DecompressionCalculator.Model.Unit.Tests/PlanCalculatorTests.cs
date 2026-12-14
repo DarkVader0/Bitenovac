@@ -109,6 +109,26 @@ public sealed class PlanCalculatorTests
     }
 
     [Fact]
+    public void Calculate_ShouldKeepAShallowLevelOnTheBottomGas_WhenADecompressionGasIsBreathableThere()
+    {
+        // Arrange
+        var dive = TestFactory.Dive(cylinders:
+            [TestFactory.Cylinder(), TestFactory.Cylinder(oxygenPercent: 50, purpose: CylinderPurpose.DecoGas)]) with
+        {
+            Levels = [new LevelInput(30, 20), new LevelInput(12, 10)]
+        };
+
+        // Act
+        var calculation = PlanCalculator.Calculate(TestFactory.Plan(dive));
+
+        // Assert
+        var result = Assert.Single(calculation.Dives);
+        Assert.True(result.Succeeded, result.FailureMessage);
+        var level = Assert.Single(result.Profile, row => row.Kind == SegmentKind.Bottom && row.EndDepth == 12);
+        Assert.Equal("Air", level.Gas);
+    }
+
+    [Fact]
     public void Calculate_ShouldPlanTheDiveAndReportTheMissingGas_WhenTheCylinderRunsOut()
     {
         // Arrange

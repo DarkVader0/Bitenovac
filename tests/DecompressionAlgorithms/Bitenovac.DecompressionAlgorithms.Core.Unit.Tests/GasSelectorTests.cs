@@ -782,4 +782,122 @@ public sealed class GasSelectorTests
         // Assert
         Assert.Throws<InvalidOperationException>(act);
     }
+
+    [Fact]
+    public void SelectWorkingGasAt_ShouldChooseTheBottomGas_WhenARicherDecompressionGasIsBreathable()
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+        Cylinder[] cylinders =
+        [
+            TestFactory.CreateCylinder(GasMixture.FromPercent(50, 0), purpose: CylinderPurpose.DecoGas),
+            TestFactory.CreateCylinder(GasMixture.Air)
+        ];
+
+        // Act
+        var selected = GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), settings, null);
+
+        // Assert
+        Assert.Equal(GasMixture.Air, selected.Gas);
+        Assert.Equal(CylinderPurpose.BottomGas, selected.Purpose);
+    }
+
+    [Fact]
+    public void SelectWorkingGasAt_ShouldChooseTheRichestBottomGas_WhenSeveralAreBreathable()
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+        Cylinder[] cylinders =
+        [
+            TestFactory.CreateCylinder(GasMixture.Air),
+            TestFactory.CreateCylinder(GasMixture.FromPercent(32, 0))
+        ];
+
+        // Act
+        var selected = GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), settings, null);
+
+        // Assert
+        Assert.Equal(GasMixture.FromPercent(32, 0), selected.Gas);
+    }
+
+    [Fact]
+    public void SelectWorkingGasAt_ShouldFallBackToTheDecompressionGas_WhenNoBottomGasIsBreathable()
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+        Cylinder[] cylinders =
+        [
+            TestFactory.CreateCylinder(GasMixture.Oxygen),
+            TestFactory.CreateCylinder(GasMixture.FromPercent(50, 0), purpose: CylinderPurpose.DecoGas)
+        ];
+
+        // Act
+        var selected = GasSelector.SelectWorkingGasAt(cylinders, 15.0, Pressure.FromBar(1.4), settings, null);
+
+        // Assert
+        Assert.Equal(GasMixture.FromPercent(50, 0), selected.Gas);
+        Assert.Equal(CylinderPurpose.DecoGas, selected.Purpose);
+    }
+
+    [Fact]
+    public void SelectWorkingGasAt_ShouldDrawOnTheSupplyRoleAlone_WhenARebreatherNamesOne()
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+        Cylinder[] cylinders =
+        [
+            TestFactory.CreateCylinder(GasMixture.FromPercent(32, 0)),
+            TestFactory.CreateCylinder(GasMixture.Air, purpose: CylinderPurpose.Diluent)
+        ];
+
+        // Act
+        var selected = GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), settings, CylinderPurpose.Diluent);
+
+        // Assert
+        Assert.Equal(CylinderPurpose.Diluent, selected.Purpose);
+    }
+
+    [Fact]
+    public void SelectWorkingGasAt_ShouldThrowInvalidOperationException_WhenNoGasIsBreathableAtTheDepth()
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+        Cylinder[] cylinders =
+        [
+            TestFactory.CreateCylinder(GasMixture.Oxygen),
+            TestFactory.CreateCylinder(GasMixture.FromPercent(50, 0), purpose: CylinderPurpose.DecoGas)
+        ];
+
+        // Act
+        Action act = () => GasSelector.SelectWorkingGasAt(cylinders, 90.0, Pressure.FromBar(1.4), settings, null);
+
+        // Assert
+        Assert.Throws<InvalidOperationException>(act);
+    }
+
+    [Fact]
+    public void SelectWorkingGasAt_ShouldThrowArgumentNullException_WhenCylindersIsNull()
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+
+        // Act
+        Action act = () => GasSelector.SelectWorkingGasAt(null!, 10.0, Pressure.FromBar(1.4), settings, null);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
+    }
+
+    [Fact]
+    public void SelectWorkingGasAt_ShouldThrowArgumentNullException_WhenSettingsIsNull()
+    {
+        // Arrange
+        Cylinder[] cylinders = [TestFactory.CreateCylinder(GasMixture.Air)];
+
+        // Act
+        Action act = () => GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), null!, null);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
+    }
 }

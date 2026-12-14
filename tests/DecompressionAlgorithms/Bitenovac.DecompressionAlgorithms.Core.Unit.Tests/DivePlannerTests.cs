@@ -294,13 +294,32 @@ public sealed class DivePlannerTests
     }
 
     [Fact]
-    public void CreatePlan_ShouldSelectTheRichestPermissibleGas_WhenSeveralCylindersAreCarried()
+    public void CreatePlan_ShouldKeepTheLevelOnTheBottomGas_WhenARicherDecompressionGasIsBreathableThere()
     {
         // Arrange
         var cylinders = new[]
         {
             TestFactory.CreateCylinder(GasMixture.Air),
             TestFactory.CreateCylinder(Nitrox50, 11, 200, CylinderPurpose.DecoGas)
+        };
+        var planner = new DivePlanner(new FakeAlgorithm());
+        var request = CreateRequest([TestFactory.CreateSegment(10, 10)], cylinders);
+
+        // Act
+        var plan = planner.CreatePlan(request);
+
+        // Assert
+        Assert.Equal(GasMixture.Air, plan.ExpandedSegments[1].Gas);
+    }
+
+    [Fact]
+    public void CreatePlan_ShouldSelectTheRichestBottomGas_WhenSeveralBottomGasesAreCarried()
+    {
+        // Arrange
+        var cylinders = new[]
+        {
+            TestFactory.CreateCylinder(GasMixture.Air),
+            TestFactory.CreateCylinder(Nitrox50, 11, 200)
         };
         var planner = new DivePlanner(new FakeAlgorithm());
         var request = CreateRequest([TestFactory.CreateSegment(10, 10)], cylinders);
@@ -494,4 +513,4 @@ public sealed class DivePlannerTests
             return _interLevelAscent;
         }
     }
-}
+}

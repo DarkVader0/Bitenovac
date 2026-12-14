@@ -181,8 +181,8 @@ public sealed class DivePlanner
     }
 
     /// <summary>
-    /// Selects the richest supply gas for a working-phase segment at the given depth, within the
-    /// bottom oxygen partial pressure limit.
+    /// Selects the gas for a working-phase segment at the given depth, within the bottom oxygen
+    /// partial pressure limit.
     /// </summary>
     /// <param name="cylinders">The cylinders available to the diver.</param>
     /// <param name="depthMeter">The depth, in meters, at which the gas is breathed.</param>
@@ -192,12 +192,14 @@ public sealed class DivePlanner
     /// <remarks>
     /// A rebreather draws only on its diluent supply. The limit is applied to the diluent breathed
     /// open circuit, since that is the exposure a flush or a bailout at that depth would produce.
+    /// Open circuit breathes a bottom gas, and a decompression gas only where no bottom gas is
+    /// breathable.
     /// </remarks>
     private static Cylinder SelectBottomGas(IReadOnlyList<Cylinder> cylinders,
         double depthMeter,
         DivePlanSettings settings,
         BreathingLoop loop) =>
-        GasSelector.SelectRichestGasAt(cylinders, depthMeter, settings.BottomPo2, settings, loop.SupplyPurpose);
+        GasSelector.SelectWorkingGasAt(cylinders, depthMeter, settings.BottomPo2, settings, loop.SupplyPurpose);
 
     /// <summary>
     /// Returns the total runtime of the given segments.
@@ -214,4 +216,4 @@ public sealed class DivePlanner
 
         return total;
     }
-}
+}

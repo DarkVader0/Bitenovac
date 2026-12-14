@@ -305,4 +305,51 @@ public static class GasSelector
 
         return best;
     }
+
+    /// <summary>
+    /// Selects the gas breathed on a working segment of the dive, a descent, a level or a plain ascent
+    /// between levels, at the specified depth.
+    /// </summary>
+    /// <param name="cylinders">The cylinders available to the diver.</param>
+    /// <param name="depthMeter">The depth, in meters, for which a gas is being selected.</param>
+    /// <param name="maxPo2">The maximum permitted partial pressure of oxygen at that depth.</param>
+    /// <param name="settings">The settings supplying the environment and the depth model.</param>
+    /// <param name="supplyPurpose">
+    /// The role a rebreather draws its supply from, or <see langword="null"/> on open circuit.
+    /// </param>
+    /// <returns>The cylinder holding the gas to breathe.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="cylinders"/> or <paramref name="settings"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException"><paramref name="cylinders"/> is empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPo2"/> is not greater than zero.</exception>
+    /// <exception cref="InvalidOperationException">No available gas is breathable at the given depth.</exception>
+    /// <remarks>
+    /// On open circuit the richest breathable bottom gas is chosen, so a decompression gas is kept for
+    /// the decompression it is carried for. A decompression gas is breathed only where no bottom gas
+    /// is breathable. A rebreather draws on its supply role alone.
+    /// </remarks>
+    public static Cylinder SelectWorkingGasAt(IReadOnlyList<Cylinder> cylinders,
+        double depthMeter,
+        Pressure maxPo2,
+        DivePlanSettings settings,
+        CylinderPurpose? supplyPurpose)
+    {
+        ArgumentNullException.ThrowIfNull(cylinders);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (supplyPurpose is null)
+        {
+            for (var i = 0; i < cylinders.Count; i++)
+            {
+                if (cylinders[i].Purpose == CylinderPurpose.BottomGas
+                    && IsBreathableAt(cylinders[i].Gas, depthMeter, maxPo2, settings))
+                {
+                    return SelectRichestGasAt(cylinders, depthMeter, maxPo2, settings, CylinderPurpose.BottomGas);
+                }
+            }
+        }
+
+        return SelectRichestGasAt(cylinders, depthMeter, maxPo2, settings, supplyPurpose);
+    }
 }
