@@ -30,6 +30,7 @@ internal sealed class StageRecorder : IDisposable
     private readonly List<TargetInfo> _targets = [];
     private readonly List<UnitInfo> _units = [];
     private readonly List<TestInfo> _tests = [];
+    private readonly List<CoverageInfo> _coverage = [];
     private readonly List<ResourceUsage> _processes = [];
     private readonly Lock _gate = new();
     private readonly MachineSampler _sampler;
@@ -202,6 +203,29 @@ internal sealed class StageRecorder : IDisposable
     }
 
     /// <summary>
+    /// Records the coverage the stage measured for each project.
+    /// </summary>
+    /// <param name="coverage">One record per project; the build and stage fields are filled in here.</param>
+    public void AddCoverage(IEnumerable<CoverageInfo> coverage)
+    {
+        lock (_gate)
+        {
+            _coverage.AddRange(coverage.Select(project => project with
+            {
+                BuildId = _identity.BuildId,
+                Queue = _identity.Queue,
+                Pool = _identity.Pool,
+                Machine = _identity.Machine,
+                Stage = Name,
+                Configuration = _configuration,
+                Time = _startTime,
+                Sha = _identity.Sha,
+                PullRequest = _identity.PullRequest,
+            }));
+        }
+    }
+
+    /// <summary>
     /// Ends the stage and writes its records.
     /// </summary>
     /// <param name="exitCode">The command's exit code.</param>
@@ -226,6 +250,7 @@ internal sealed class StageRecorder : IDisposable
             TelemetryWriter.Write(root, TelemetryTables.Test, name, _startTime, _tests, TelemetryJsonContext.Default.TestInfo);
             TelemetryWriter.Write(root, TelemetryTables.Machine, name, _startTime, samples, TelemetryJsonContext.Default.MachineSample);
             TelemetryWriter.Write(root, TelemetryTables.Unit, name, _startTime, _units, TelemetryJsonContext.Default.UnitInfo);
+            TelemetryWriter.Write(root, TelemetryTables.Coverage, name, _startTime, _coverage, TelemetryJsonContext.Default.CoverageInfo);
         }
 
         return exitCode;

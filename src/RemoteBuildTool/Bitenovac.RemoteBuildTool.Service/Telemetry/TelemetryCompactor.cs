@@ -39,7 +39,11 @@ internal static class TelemetryCompactor
         TelemetryTables.Machine,
         TelemetryTables.CacheComparison,
         TelemetryTables.Unit,
+        TelemetryTables.Coverage,
     ];
+
+    // RemoteDeployTool reads its ledger from the raw lines, so they are never compacted: the view is over them alone.
+    private static readonly string[] RawTables = [TelemetryTables.Deployment];
 
     /// <summary>
     /// Compacts every day before <paramref name="today"/> and rebuilds the database.
@@ -56,10 +60,17 @@ internal static class TelemetryCompactor
         {
             Execute(connection, Sql("schema"));
 
+            foreach (var table in RawTables)
+            {
+                columns[table] = Columns(connection, table);
+                PrepareRawPlaceholder(root, table);
+            }
+
             foreach (var table in Tables)
             {
                 columns[table] = Columns(connection, table);
-                PreparePlaceholders(connection, root, table);
+                PrepareRawPlaceholder(root, table);
+                PrepareParquetPlaceholder(connection, root, table);
 
                 foreach (var day in PendingDays(root, table, today))
                 {
@@ -73,13 +84,16 @@ internal static class TelemetryCompactor
         return compacted;
     }
 
-    private static void PreparePlaceholders(DuckDBConnection connection, string root, string table)
+    private static void PrepareRawPlaceholder(string root, string table)
     {
         Directory.CreateDirectory(Path.Combine(root, table, Placeholder));
         var empty = Path.Combine(root, table, Placeholder, "empty.jsonl");
         if (!File.Exists(empty))
             File.WriteAllText(empty, "");
+    }
 
+    private static void PrepareParquetPlaceholder(DuckDBConnection connection, string root, string table)
+    {
         var schema = Path.Combine(root, "parquet", table, Placeholder, "schema.parquet");
         if (File.Exists(schema))
             return;
@@ -153,6 +167,14 @@ internal static class TelemetryCompactor
                         CREATE VIEW {table} AS
                         SELECT * FROM read_parquet({Literal(Path.Combine(root, "parquet", table, "*", "*.parquet"))}, union_by_name = true)
                         UNION ALL BY NAME
+                        SELECT * FROM read_json({Literal(Path.Combine(root, table, "date=*", "*.jsonl"))}, format = 'newline_delimited', columns = {columns[table]});
+                        """);
+                }
+
+                foreach (var table in RawTables)
+                {
+                    Execute(connection, $"""
+                        CREATE VIEW {table} AS
                         SELECT * FROM read_json({Literal(Path.Combine(root, table, "date=*", "*.jsonl"))}, format = 'newline_delimited', columns = {columns[table]});
                         """);
                 }

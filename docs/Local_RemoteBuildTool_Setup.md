@@ -1,3 +1,12 @@
+| `coverage_latest` | each project's coverage in its newest run, per queue, with how many lines and branches it left uncovered |
+| `coverage_history` | the lowest coverage each project had on each day |
+| `coverage_gaps('<build id>')` | what one build left uncovered: one row per uncovered line and per branch not fully taken |
+| `deployment_current` | what each target serves now, beside how its last attempt ended |
+| `deployments_per_day` | deployments per target and day, with how many did not go through |
+| `deployment_rollbacks` | each deployment of an older drop straight after a newer one failed |
+| `deployment_lead_times` | how long each drop took from the end of its build to the first time each target served it |
+| `coverage` | project a Debug test stage measured | line and branch coverage, each uncovered line as `file:line`, and each branch not fully taken as `file:line (coverage)` |
+| `deployment` | artifact deployed to a target | the ledger RemoteDeployTool keeps: target, drop, version, result, error, time. It is read as it is and never compacted, because RemoteDeployTool reads it too |
 # Local RemoteBuildTool setup
 
 Runs the GitHub pull request pipeline on your own PC, inside WSL.
@@ -638,6 +647,14 @@ FROM build_stages('16473829-1');
 ```
 
 Its `LogsPath` is the build's folder under `/srv/bitenovac/logs`.
+
+To see which lines a failed coverage gate is missing, without opening the HTML report:
+
+```sql
+FROM coverage_gaps('16473829-1');
+```
+
+Coverage is recorded from RemoteBuildTool 2.2.0 on, by the Debug test stage of a run whose gate merged its reports.
 
 `schema.sql` in RemoteBuildTool types every column. A field the records gain later is left out of
 the views until a release adds it there.

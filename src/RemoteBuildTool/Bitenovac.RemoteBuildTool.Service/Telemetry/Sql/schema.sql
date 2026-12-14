@@ -186,3 +186,38 @@ CREATE TABLE schema_unit (
     PullRequest INTEGER,
     LogsPath VARCHAR
 );
+
+CREATE TABLE schema_coverage (
+    SchemaVersion INTEGER,
+    BuildId VARCHAR,
+    Queue VARCHAR,
+    Pool VARCHAR,
+    Machine VARCHAR,
+    Stage VARCHAR,
+    Configuration VARCHAR,
+    Project VARCHAR,
+    LinePercent DOUBLE,
+    BranchPercent DOUBLE,
+    UncoveredLines VARCHAR[],
+    PartlyCoveredBranches VARCHAR[],
+    Time TIMESTAMPTZ,
+    Sha VARCHAR,
+    PullRequest INTEGER
+);
+
+-- The ledger RemoteDeployTool keeps. "Drop" is quoted because it is a keyword.
+CREATE TABLE schema_deployment (
+    SchemaVersion INTEGER,
+    Target VARCHAR,
+    Kind VARCHAR,
+    Artifact VARCHAR,
+    Version VARCHAR,
+    "Drop" VARCHAR,
+    Sha VARCHAR,
+    Fingerprint VARCHAR,
+    Result VARCHAR,
+    Error VARCHAR,
+    Time TIMESTAMPTZ,
+    Machine VARCHAR,
+    BuildId VARCHAR
+);

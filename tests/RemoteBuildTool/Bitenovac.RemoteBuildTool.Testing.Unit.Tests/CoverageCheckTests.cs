@@ -19,7 +19,8 @@ public sealed class CoverageCheckTests
             new Dictionary<ProjectId, string>(),
             location,
             output,
-            TextWriter.Null);
+            TextWriter.Null,
+            _ => { });
 
         // Assert
         Assert.Equal(0, exitCode);
@@ -42,7 +43,8 @@ public sealed class CoverageCheckTests
             new Dictionary<ProjectId, string> { [project] = "A" },
             location,
             TextWriter.Null,
-            error);
+            error,
+            _ => { });
 
         // Assert
         Assert.Equal(1, exitCode);
@@ -64,7 +66,8 @@ public sealed class CoverageCheckTests
             new Dictionary<ProjectId, string> { [project] = "A" },
             location,
             TextWriter.Null,
-            TextWriter.Null);
+            TextWriter.Null,
+            _ => { });
 
         // Assert
         var exception = Assert.Throws<InvalidOperationException>(act);

@@ -15,6 +15,7 @@ public sealed partial class TelemetrySchemaTests
         { "machine", typeof(MachineSample) },
         { "cache_comparison", typeof(CacheComparisonInfo) },
         { "unit", typeof(UnitInfo) },
+        { "coverage", typeof(CoverageInfo) },
     };
 
     [Theory]

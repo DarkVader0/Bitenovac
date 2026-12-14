@@ -185,6 +185,28 @@ public sealed class StageRecorderTests
     }
 
     [Fact]
+    public void AddCoverage_ShouldStampTheBuildAndStage_WhenTheStageCompletes()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        using var stage = StageRecorder.Start(TestFactory.TelemetryOptions(directory), TestFactory.Silence(), "test", "Debug", NoSampling, () => TestFactory.Counters());
+        stage.AddCoverage([new CoverageInfo { Project = "A", LinePercent = 100, BranchPercent = 50, UncoveredLines = [], PartlyCoveredBranches = ["A.cs:7 (50% (1/2))"] }]);
+
+        // Act
+        stage.Complete(0);
+
+        // Assert
+        var coverage = Assert.Single(Read(directory, TelemetryTables.Coverage, TelemetryJsonContext.Default.CoverageInfo));
+        Assert.Equal("100-1", coverage.BuildId);
+        Assert.Equal("test-Debug", coverage.Stage);
+        Assert.Equal("host-1", coverage.Machine);
+        Assert.Equal("A", coverage.Project);
+        Assert.Equal(["A.cs:7 (50% (1/2))"], coverage.PartlyCoveredBranches);
+        Assert.Equal(7, coverage.PullRequest);
+        Assert.NotEqual(default, coverage.Time);
+    }
+
+    [Fact]
     public void AddTests_ShouldStampTheBuildAndStage_WhenTheStageCompletes()
     {
         // Arrange
