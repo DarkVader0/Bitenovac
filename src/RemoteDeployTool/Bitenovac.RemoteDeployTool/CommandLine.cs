@@ -74,6 +74,10 @@ internal static class CommandLine
                 return ReleaseBundle(options, null, output, services, args[1]);
             case "release-bundle" when args.Length == 4 && args[2] == "--drop":
                 return ReleaseBundle(options, args[3], output, services, args[1]);
+            case "release-bundles" when args.Length == 1:
+                return ReleaseBundle(options, null, output, services, null);
+            case "release-bundles" when args.Length == 3 && args[1] == "--drop":
+                return ReleaseBundle(options, args[2], output, services, null);
             case "--help" or "-h" when args.Length == 1:
                 return Usage(output, 0);
             case "--version" when args.Length == 1:
@@ -193,13 +197,16 @@ internal static class CommandLine
         return 0;
     }
 
-    private static int ReleaseBundle(DeployOptions options, string? drop, PipelineOutput output, DeployServices services, string bundle)
+    private static int ReleaseBundle(DeployOptions options, string? drop, PipelineOutput output, DeployServices services, string? bundle)
     {
         if (options.GitHubToken is null || options.GitHubRepository is null)
             return Fail(output, "GITHUB_TOKEN and GITHUB_REPOSITORY must be set to release a bundle.");
 
-        return GitHubRelease.RunAsync(
-            Drops.Resolve(options, drop), options.GitHubRepository, options.GitHubToken, services.Http(), output, options, services.Time, bundle).GetAwaiter().GetResult();
+        var directory = Drops.Resolve(options, drop);
+        var release = bundle is null
+            ? GitHubRelease.RunAllAsync(directory, options.GitHubRepository, options.GitHubToken, services.Http, output, options, services.Time)
+            : GitHubRelease.RunAsync(directory, options.GitHubRepository, options.GitHubToken, services.Http(), output, options, services.Time, bundle);
+        return release.GetAwaiter().GetResult();
     }
 
     // Under GitHub Actions the drop promoted is written to the step's outputs, as the workflow records it.
@@ -369,7 +376,10 @@ internal static class CommandLine
                                                       Release a drop's bundle <name>, such as runner or deploy, from
                                                       its bundles/ folder, as bitenovac-<name>-<version>; the newest
                                                       drop by default
-              remotedeploytool status                 Where each artifact stands on each target, from the ledger
+              remotedeploytool release-bundles [--drop <drop>]
+                                                      Release every bundle of a drop that has no release yet, and
+                                                      leave alone the ones that have; the newest drop by default
+              remotedeploytool status                Where each artifact stands on each target, from the ledger
               remotedeploytool record <target> <artifact> [--drop <drop>] [--failed <reason>]
                                                       Record a deployment made by something else, such as a
                                                       workflow publishing a Pages site; the newest drop by default

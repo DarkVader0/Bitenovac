@@ -328,6 +328,122 @@ public sealed class GitHubReleaseTests
         Assert.Contains("GITHUB_TOKEN and GITHUB_REPOSITORY must be set", output.Error, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task RunAllAsync_ShouldReleaseEveryBundle_WhenNoneIsReleased()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        var drop = ReleaseBothBundles(directory);
+        var github = new FakeGitHub();
+        var output = new CapturedOutput();
+
+        // Act
+        var exitCode = await GitHubRelease.RunAllAsync(drop, "owner/repo", "token", () => new HttpClient(github), output.Pipeline, TestFactory.Options(), TimeProvider.System);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Released bitenovac-runner-1.4.0.", output.Out, StringComparison.Ordinal);
+        Assert.Contains("Released bitenovac-deploy-1.0.0.", output.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RunAllAsync_ShouldReleaseOnlyTheBundleWithoutARelease_WhenTheOtherIsReleased()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        var drop = ReleaseBothBundles(directory);
+        var github = new FakeGitHub(releasedTag: "bitenovac-runner-1.4.0");
+        var output = new CapturedOutput();
+
+        // Act
+        var exitCode = await GitHubRelease.RunAllAsync(drop, "owner/repo", "token", () => new HttpClient(github), output.Pipeline, TestFactory.Options(), TimeProvider.System);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("bitenovac-runner-1.4.0 is already released.", output.Out, StringComparison.Ordinal);
+        Assert.Contains("Released bitenovac-deploy-1.0.0.", output.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain(github.Requests, request => request.Url.EndsWith("name=bitenovac-runner-1.4.0.tar.gz", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task RunAllAsync_ShouldReleaseNothingAndSucceed_WhenEveryBundleIsReleased()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        var drop = ReleaseBothBundles(directory);
+        var github = new FakeGitHub(tagStatus: HttpStatusCode.OK);
+        var ledger = directory.Combine("ledger");
+
+        // Act
+        var exitCode = await GitHubRelease.RunAllAsync(drop, "owner/repo", "token", () => new HttpClient(github), TestFactory.Silence(), TestFactory.Options(ledger), TimeProvider.System);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.All(github.Requests, request => Assert.Equal("GET", request.Method));
+        Assert.Null(new Ledger(ledger).LastSucceeded("github:owner/repo", "runner"));
+    }
+
+    [Fact]
+    public async Task RunAllAsync_ShouldFail_WhenGitHubRefusesARelease()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        var drop = ReleaseBothBundles(directory);
+        var github = new FakeGitHub(releaseStatus: HttpStatusCode.UnprocessableEntity);
+
+        // Act
+        var exitCode = await GitHubRelease.RunAllAsync(drop, "owner/repo", "token", () => new HttpClient(github), TestFactory.Silence(), TestFactory.Options(), TimeProvider.System);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+    }
+
+    [Fact]
+    public void Run_ShouldReleaseEveryBundleOfTheNewestDrop_WhenTheCommandNamesNoDrop()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        ReleaseBothBundles(directory);
+        var output = new CapturedOutput();
+        var services = new DeployServices { Http = () => new HttpClient(new FakeGitHub()) };
+
+        // Act
+        var exitCode = CommandLine.Run(["release-bundles"], output.Pipeline, Credentials(directory.Path), services);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Released bitenovac-runner-1.4.0.", output.Out, StringComparison.Ordinal);
+        Assert.Contains("Released bitenovac-deploy-1.0.0.", output.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Run_ShouldReleaseEveryBundleOfTheNamedDrop_WhenTheCommandNamesIt()
+    {
+        // Arrange
+        using var directory = TestFactory.Directory();
+        ReleaseBothBundles(directory);
+        var output = new CapturedOutput();
+        var services = new DeployServices { Http = () => new HttpClient(new FakeGitHub()) };
+
+        // Act
+        var exitCode = CommandLine.Run(["release-bundles", "--drop", "2026.10.07.001"], output.Pipeline, Credentials(directory.Path), services);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Released bitenovac-deploy-1.0.0.", output.Out, StringComparison.Ordinal);
+    }
+
+    private static string ReleaseBothBundles(TemporaryDirectory directory)
+    {
+        var drop = directory.Combine("2026.10.07.001");
+        System.IO.Directory.CreateDirectory(drop);
+        TestFactory.WriteFile(Path.Combine(drop, "bundles", "bitenovac-runner-1.4.0.tar.gz"), "bundle");
+        TestFactory.WriteFile(Path.Combine(drop, "bundles", "bitenovac-deploy-1.0.0.tar.gz"), "deploy");
+
+        DropManifest.Describe(drop, "2026.10.07.001", "abc1234def", "100-1", TestFactory.Created).Write(drop);
+        return drop;
+    }
+
     private static string Release(TemporaryDirectory directory, string? sha = "abc1234def", bool bundle = true)
     {
         var drop = directory.Combine("2026.10.07.001");
@@ -357,7 +473,7 @@ public sealed class GitHubReleaseTests
         _ => null,
     };
 
-    private sealed class FakeGitHub(HttpStatusCode tagStatus = HttpStatusCode.NotFound, HttpStatusCode releaseStatus = HttpStatusCode.Created) : HttpMessageHandler
+    private sealed class FakeGitHub(HttpStatusCode tagStatus = HttpStatusCode.NotFound, HttpStatusCode releaseStatus = HttpStatusCode.Created, string releasedTag = "none") : HttpMessageHandler
     {
         public List<(string Method, string Url, string Body)> Requests { get; } = [];
 
@@ -367,7 +483,7 @@ public sealed class GitHubReleaseTests
             Requests.Add((request.Method.Method, request.RequestUri!.ToString(), body));
 
             if (request.Method == HttpMethod.Get)
-                return Respond(tagStatus, "{}");
+                return Respond(request.RequestUri!.ToString().EndsWith($"/tags/{releasedTag}", StringComparison.Ordinal) ? HttpStatusCode.OK : tagStatus, "{}");
 
             if (request.RequestUri!.Host == "api.github.com")
                 return Respond(releaseStatus, "{\"upload_url\":\"https://uploads.test/assets{?name,label}\"}");

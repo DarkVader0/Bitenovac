@@ -317,6 +317,31 @@ and its `.sha256`. The runner image is built from it, the same way it is built f
 4. On the runner host, roll the image out: Actions → Roll out the runner image → Run workflow. The
    rollout tests RemoteDeployTool in the new image, and promotes it only if the test passes.
 
+## Releasing and rolling out by itself
+
+The two sections above are the manual way. **Release and roll out the tools** does the same after
+every successful Official run on `master`, with nobody starting it:
+
+1. It releases every bundle of the newest drop that has no release yet, with
+   `remotedeploytool release-bundles`. A bundle whose version is already released is left alone, so
+   a drop with no version bump releases nothing.
+2. Only when it released something, it rolls the runner image out, the same way **Roll out the
+   runner image** does. A failed health check leaves the current image in use.
+
+It is off until the repository variable `AUTOMATIC_TOOL_ROLLOUT` is `true`: Settings → Secrets and
+variables → Actions → Variables. While it is off, each run shows as skipped. It needs
+RemoteDeployTool 1.2.0 or later in the runner image.
+
+The rollout runs in the `runner-rollout` environment, which decides how much is automatic:
+
+- **With an approval:** in Settings → Environments → `runner-rollout`, add yourself under Required
+  reviewers. The release is made by itself, and the rollout waits for your approval.
+- **Fully automatic:** leave the environment without reviewers. A version bump merged to `master`
+  then reaches the runners after the next Official run.
+
+GitHub creates the environment, without reviewers, the first time the rollout job runs. Create it
+first to have the approval from the start.
+
 ## Publishing the Web app
 
 The Web app is a static site on GitHub Pages, served from the root of its own domain. Every
