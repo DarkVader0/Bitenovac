@@ -104,15 +104,19 @@ public sealed class DivePlanner
 
         var state = _algorithm.BeginDive(request);
         var currentDepthMeter = 0.0;
+        var lastDeepest = request.Profile.LastDeepestSegmentIndex();
 
-        foreach (var target in request.Profile.Segments)
+        for (var index = 0; index < request.Profile.Segments.Count; index++)
         {
+            var target = request.Profile.Segments[index];
+            var deepestLevelLeft = index > lastDeepest;
             var targetDepthMeter = target.Depth.InMeter;
 
             if (targetDepthMeter > currentDepthMeter)
             {
                 var descent = BuildTravel(currentDepthMeter, targetDepthMeter,
-                    settings.DescentRateMetersPerMinute, SegmentKind.Descent, cylinders, settings, target.Loop);
+                    settings.DescentRateMetersPerMinute, SegmentKind.Descent, cylinders, settings, target.Loop,
+                    deepestLevelLeft);
                 segments.Add(descent);
                 state = _algorithm.LoadSegment(state, descent);
                 currentDepthMeter = targetDepthMeter;
@@ -128,7 +132,7 @@ public sealed class DivePlanner
                 {
                     var ascent = BuildTravel(currentDepthMeter, targetDepthMeter,
                         settings.AscentRateBelow75PercentMetersPerMinute, SegmentKind.Ascent, cylinders, settings,
-                        target.Loop);
+                        target.Loop, deepestLevelLeft);
                     segments.Add(ascent);
                     state = _algorithm.LoadSegment(state, ascent);
                 }
@@ -141,7 +145,7 @@ public sealed class DivePlanner
                 continue;
             }
 
-            var bottomCylinder = SelectBottomGas(cylinders, targetDepthMeter, settings, target.Loop);
+            var bottomCylinder = SelectBottomGas(cylinders, targetDepthMeter, settings, target.Loop, deepestLevelLeft);
             var bottom = new DiveSegment(Depth.FromMeter(targetDepthMeter), target.Duration,
                 bottomCylinder.Gas, SegmentKind.Bottom, target.Loop);
             segments.Add(bottom);
@@ -165,6 +169,7 @@ public sealed class DivePlanner
     /// <param name="cylinders">The cylinders available to the diver.</param>
     /// <param name="settings">The settings supplying the environment and the bottom oxygen partial pressure limit.</param>
     /// <param name="loop">The breathing apparatus through which the travel is breathed.</param>
+    /// <param name="deepestLevelLeft">Whether the dive has left its deepest level.</param>
     /// <returns>The travel segment.</returns>
     private static DiveSegment BuildTravel(double fromDepthMeter,
         double toDepthMeter,
@@ -172,9 +177,10 @@ public sealed class DivePlanner
         SegmentKind kind,
         IReadOnlyList<Cylinder> cylinders,
         DivePlanSettings settings,
-        BreathingLoop loop)
+        BreathingLoop loop,
+        bool deepestLevelLeft)
     {
-        var cylinder = SelectBottomGas(cylinders, toDepthMeter, settings, loop);
+        var cylinder = SelectBottomGas(cylinders, toDepthMeter, settings, loop, deepestLevelLeft);
         var travelMeters = Math.Abs(toDepthMeter - fromDepthMeter);
         var duration = TimeSpan.FromMinutes(travelMeters / rateMetersPerMinute);
         return new DiveSegment(Depth.FromMeter(toDepthMeter), duration, cylinder.Gas, kind, loop);
@@ -188,18 +194,21 @@ public sealed class DivePlanner
     /// <param name="depthMeter">The depth, in meters, at which the gas is breathed.</param>
     /// <param name="settings">The settings supplying the environment and the bottom oxygen partial pressure limit.</param>
     /// <param name="loop">The breathing apparatus through which the gas is supplied.</param>
+    /// <param name="deepestLevelLeft">Whether the dive has left its deepest level.</param>
     /// <returns>The cylinder holding the selected gas.</returns>
     /// <remarks>
     /// A rebreather draws only on its diluent supply. The limit is applied to the diluent breathed
     /// open circuit, since that is the exposure a flush or a bailout at that depth would produce.
-    /// Open circuit breathes a bottom gas, and a decompression gas only where no bottom gas is
-    /// breathable.
+    /// Until the dive has left its deepest level, open circuit breathes a bottom gas, and a
+    /// decompression gas only where no bottom gas is breathable.
     /// </remarks>
     private static Cylinder SelectBottomGas(IReadOnlyList<Cylinder> cylinders,
         double depthMeter,
         DivePlanSettings settings,
-        BreathingLoop loop) =>
-        GasSelector.SelectWorkingGasAt(cylinders, depthMeter, settings.BottomPo2, settings, loop.SupplyPurpose);
+        BreathingLoop loop,
+        bool deepestLevelLeft) =>
+        GasSelector.SelectWorkingGasAt(cylinders, depthMeter, settings.BottomPo2, settings, loop.SupplyPurpose,
+            deepestLevelLeft);
 
     /// <summary>
     /// Returns the total runtime of the given segments.

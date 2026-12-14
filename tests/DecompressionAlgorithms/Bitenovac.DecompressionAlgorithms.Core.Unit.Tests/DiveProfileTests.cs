@@ -160,4 +160,54 @@ public sealed class DiveProfileTests
         // Assert
         Assert.Equal(TimeSpan.FromMinutes(20), totalRuntime);
     }
+
+    [Fact]
+    public void LastDeepestSegmentIndex_ShouldReturnTheDeepestSegment_WhenShallowerSegmentsSurroundIt()
+    {
+        // Arrange
+        var profile = new DiveProfile(
+        [
+            TestFactory.CreateSegment(10, 10),
+            TestFactory.CreateSegment(50, 10),
+            TestFactory.CreateSegment(10, 10)
+        ]);
+
+        // Act
+        var index = profile.LastDeepestSegmentIndex();
+
+        // Assert
+        Assert.Equal(1, index);
+    }
+
+    [Fact]
+    public void LastDeepestSegmentIndex_ShouldReturnTheLastOfThem_WhenSeveralSegmentsShareTheDeepestDepth()
+    {
+        // Arrange
+        var profile = new DiveProfile(
+        [
+            TestFactory.CreateSegment(50, 10),
+            TestFactory.CreateSegment(10, 10),
+            TestFactory.CreateSegment(50, 10),
+            TestFactory.CreateSegment(10, 10)
+        ]);
+
+        // Act
+        var index = profile.LastDeepestSegmentIndex();
+
+        // Assert
+        Assert.Equal(2, index);
+    }
+
+    [Fact]
+    public void LastDeepestSegmentIndex_ShouldReturnZero_WhenTheProfileHasOneSegment()
+    {
+        // Arrange
+        var profile = new DiveProfile([TestFactory.CreateSegment(30, 20)]);
+
+        // Act
+        var index = profile.LastDeepestSegmentIndex();
+
+        // Assert
+        Assert.Equal(0, index);
+    }
 }

@@ -109,13 +109,13 @@ public sealed class PlanCalculatorTests
     }
 
     [Fact]
-    public void Calculate_ShouldKeepAShallowLevelOnTheBottomGas_WhenADecompressionGasIsBreathableThere()
+    public void Calculate_ShouldBreatheTheDecompressionGasOnlyAfterTheDeepestLevel_WhenShallowLevelsComeBeforeAndAfterIt()
     {
         // Arrange
         var dive = TestFactory.Dive(cylinders:
             [TestFactory.Cylinder(), TestFactory.Cylinder(oxygenPercent: 50, purpose: CylinderPurpose.DecoGas)]) with
         {
-            Levels = [new LevelInput(30, 20), new LevelInput(12, 10)]
+            Levels = [new LevelInput(10, 10), new LevelInput(9, 10), new LevelInput(50, 10), new LevelInput(10, 10)]
         };
 
         // Act
@@ -124,8 +124,8 @@ public sealed class PlanCalculatorTests
         // Assert
         var result = Assert.Single(calculation.Dives);
         Assert.True(result.Succeeded, result.FailureMessage);
-        var level = Assert.Single(result.Profile, row => row.Kind == SegmentKind.Bottom && row.EndDepth == 12);
-        Assert.Equal("Air", level.Gas);
+        var levels = result.Profile.Where(row => row.Kind == SegmentKind.Bottom).Select(row => $"{row.EndDepth} {row.Gas}");
+        Assert.Equal(["10 Air", "9 Air", "50 Air", "10 NX50"], levels);
     }
 
     [Fact]

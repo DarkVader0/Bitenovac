@@ -336,7 +336,7 @@ public sealed class BuhlmannZhl16cAlgorithm : IDecompressionAlgorithm
     /// </summary>
     /// <remarks>
     /// The segments mirror the construction of the shared planner: descents at the descent rate,
-    /// inter-level ascents at the deep ascent rate, and bottom time on the bottom gas within the
+    /// inter-level ascents at the deep ascent rate, and bottom time on the gas the planner selects within the
     /// bottom oxygen limit.
     /// </remarks>
     private void ReplayWorkingPhase(DiveProfile profile,
@@ -345,10 +345,12 @@ public sealed class BuhlmannZhl16cAlgorithm : IDecompressionAlgorithm
     {
         var segments = profile.Segments;
         var currentDepthMeter = 0.0;
+        var lastDeepest = profile.LastDeepestSegmentIndex();
 
         for (var i = 0; i < segments.Count; i++)
         {
             var target = segments[i];
+            var deepestLevelLeft = i > lastDeepest;
             var targetDepthMeter = target.Depth.InMeter;
 
             if (Math.Abs(targetDepthMeter - currentDepthMeter) > DepthToleranceMeter)
@@ -357,7 +359,7 @@ public sealed class BuhlmannZhl16cAlgorithm : IDecompressionAlgorithm
                 var rate = isDescent
                     ? settings.DescentRateMetersPerMinute
                     : settings.AscentRateBelow75PercentMetersPerMinute;
-                var gas = GasSelector.SelectWorkingGasAt(cylinders, targetDepthMeter, settings.BottomPo2, settings, target.Loop.SupplyPurpose).Gas;
+                var gas = GasSelector.SelectWorkingGasAt(cylinders, targetDepthMeter, settings.BottomPo2, settings, target.Loop.SupplyPurpose, deepestLevelLeft).Gas;
                 var travel = new DiveSegment(Depth.FromMeter(targetDepthMeter),
                     TimeSpan.FromMinutes(Math.Abs(targetDepthMeter - currentDepthMeter) / rate),
                     gas,
@@ -372,7 +374,7 @@ public sealed class BuhlmannZhl16cAlgorithm : IDecompressionAlgorithm
                 continue;
             }
 
-            var bottomGas = GasSelector.SelectWorkingGasAt(cylinders, targetDepthMeter, settings.BottomPo2, settings, target.Loop.SupplyPurpose).Gas;
+            var bottomGas = GasSelector.SelectWorkingGasAt(cylinders, targetDepthMeter, settings.BottomPo2, settings, target.Loop.SupplyPurpose, deepestLevelLeft).Gas;
             var bottom = new DiveSegment(Depth.FromMeter(targetDepthMeter), target.Duration, bottomGas,
                 SegmentKind.Bottom, target.Loop);
             ApplySegment(_state, bottom);

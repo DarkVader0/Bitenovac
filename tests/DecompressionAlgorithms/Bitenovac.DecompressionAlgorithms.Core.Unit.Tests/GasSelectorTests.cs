@@ -795,7 +795,7 @@ public sealed class GasSelectorTests
         ];
 
         // Act
-        var selected = GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), settings, null);
+        var selected = GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), settings, null, false);
 
         // Assert
         Assert.Equal(GasMixture.Air, selected.Gas);
@@ -814,7 +814,7 @@ public sealed class GasSelectorTests
         ];
 
         // Act
-        var selected = GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), settings, null);
+        var selected = GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), settings, null, false);
 
         // Assert
         Assert.Equal(GasMixture.FromPercent(32, 0), selected.Gas);
@@ -832,11 +832,29 @@ public sealed class GasSelectorTests
         ];
 
         // Act
-        var selected = GasSelector.SelectWorkingGasAt(cylinders, 15.0, Pressure.FromBar(1.4), settings, null);
+        var selected = GasSelector.SelectWorkingGasAt(cylinders, 15.0, Pressure.FromBar(1.4), settings, null, false);
 
         // Assert
         Assert.Equal(GasMixture.FromPercent(50, 0), selected.Gas);
         Assert.Equal(CylinderPurpose.DecoGas, selected.Purpose);
+    }
+
+    [Fact]
+    public void SelectWorkingGasAt_ShouldChooseTheRicherDecompressionGas_WhenTheDeepestLevelIsLeft()
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+        Cylinder[] cylinders =
+        [
+            TestFactory.CreateCylinder(GasMixture.Air),
+            TestFactory.CreateCylinder(GasMixture.FromPercent(50, 0), purpose: CylinderPurpose.DecoGas)
+        ];
+
+        // Act
+        var selected = GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), settings, null, true);
+
+        // Assert
+        Assert.Equal(GasMixture.FromPercent(50, 0), selected.Gas);
     }
 
     [Fact]
@@ -851,7 +869,7 @@ public sealed class GasSelectorTests
         ];
 
         // Act
-        var selected = GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), settings, CylinderPurpose.Diluent);
+        var selected = GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), settings, CylinderPurpose.Diluent, false);
 
         // Assert
         Assert.Equal(CylinderPurpose.Diluent, selected.Purpose);
@@ -869,7 +887,7 @@ public sealed class GasSelectorTests
         ];
 
         // Act
-        Action act = () => GasSelector.SelectWorkingGasAt(cylinders, 90.0, Pressure.FromBar(1.4), settings, null);
+        Action act = () => GasSelector.SelectWorkingGasAt(cylinders, 90.0, Pressure.FromBar(1.4), settings, null, false);
 
         // Assert
         Assert.Throws<InvalidOperationException>(act);
@@ -882,7 +900,7 @@ public sealed class GasSelectorTests
         var settings = TestFactory.CreateSettings();
 
         // Act
-        Action act = () => GasSelector.SelectWorkingGasAt(null!, 10.0, Pressure.FromBar(1.4), settings, null);
+        Action act = () => GasSelector.SelectWorkingGasAt(null!, 10.0, Pressure.FromBar(1.4), settings, null, false);
 
         // Assert
         Assert.Throws<ArgumentNullException>(act);
@@ -895,7 +913,7 @@ public sealed class GasSelectorTests
         Cylinder[] cylinders = [TestFactory.CreateCylinder(GasMixture.Air)];
 
         // Act
-        Action act = () => GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), null!, null);
+        Action act = () => GasSelector.SelectWorkingGasAt(cylinders, 10.0, Pressure.FromBar(1.4), null!, null, false);
 
         // Assert
         Assert.Throws<ArgumentNullException>(act);

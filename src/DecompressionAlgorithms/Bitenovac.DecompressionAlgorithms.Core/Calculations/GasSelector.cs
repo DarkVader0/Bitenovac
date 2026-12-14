@@ -317,6 +317,9 @@ public static class GasSelector
     /// <param name="supplyPurpose">
     /// The role a rebreather draws its supply from, or <see langword="null"/> on open circuit.
     /// </param>
+    /// <param name="deepestLevelLeft">
+    /// Whether the dive has left its deepest level, so the segment is on the way up.
+    /// </param>
     /// <returns>The cylinder holding the gas to breathe.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="cylinders"/> or <paramref name="settings"/> is <see langword="null"/>.
@@ -325,20 +328,23 @@ public static class GasSelector
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPo2"/> is not greater than zero.</exception>
     /// <exception cref="InvalidOperationException">No available gas is breathable at the given depth.</exception>
     /// <remarks>
-    /// On open circuit the richest breathable bottom gas is chosen, so a decompression gas is kept for
-    /// the decompression it is carried for. A decompression gas is breathed only where no bottom gas
-    /// is breathable. A rebreather draws on its supply role alone.
+    /// On open circuit, until the dive has left its deepest level, the richest breathable bottom gas is
+    /// chosen, so a decompression gas is not spent before the part of the dive it is carried for; a
+    /// decompression gas is breathed there only where no bottom gas is breathable. Once the deepest
+    /// level is left, the dive is on the way up and the richest breathable gas of any cylinder is
+    /// chosen. A rebreather draws on its supply role alone.
     /// </remarks>
     public static Cylinder SelectWorkingGasAt(IReadOnlyList<Cylinder> cylinders,
         double depthMeter,
         Pressure maxPo2,
         DivePlanSettings settings,
-        CylinderPurpose? supplyPurpose)
+        CylinderPurpose? supplyPurpose,
+        bool deepestLevelLeft)
     {
         ArgumentNullException.ThrowIfNull(cylinders);
         ArgumentNullException.ThrowIfNull(settings);
 
-        if (supplyPurpose is null)
+        if (supplyPurpose is null && !deepestLevelLeft)
         {
             for (var i = 0; i < cylinders.Count; i++)
             {
