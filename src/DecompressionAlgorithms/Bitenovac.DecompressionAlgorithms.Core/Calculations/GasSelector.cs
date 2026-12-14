@@ -305,4 +305,55 @@ public static class GasSelector
 
         return best;
     }
+
+    /// <summary>
+    /// Selects the gas breathed on one level of a planned profile, and on the way to it.
+    /// </summary>
+    /// <param name="cylinders">The cylinders available to the diver.</param>
+    /// <param name="profile">The planned profile.</param>
+    /// <param name="level">The zero-based position of the level in <paramref name="profile"/>.</param>
+    /// <param name="settings">The settings supplying the environment and the bottom oxygen limit.</param>
+    /// <param name="supplyPurpose">
+    /// The role a rebreather draws its supply from, or <see langword="null"/> on open circuit.
+    /// </param>
+    /// <returns>The cylinder holding the gas to breathe.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="cylinders"/>, <paramref name="profile"/> or <paramref name="settings"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException"><paramref name="cylinders"/> is empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="level"/> is not a position in <paramref name="profile"/>.</exception>
+    /// <exception cref="InvalidOperationException">No available gas is breathable at the level.</exception>
+    /// <remarks>
+    /// On open circuit, until the dive leaves its deepest level, the richest breathable bottom gas is
+    /// chosen, so a decompression gas is not spent before the part of the dive it is carried for; a
+    /// decompression gas is breathed there only where no bottom gas is breathable. From then on the
+    /// dive is on the way up and the richest breathable gas of any cylinder is chosen. A rebreather
+    /// draws on its supply role alone. An algorithm that replays a planned profile, such as an earlier
+    /// dive of the day, selects its gases here so that it breathes what the planner planned.
+    /// </remarks>
+    public static Cylinder SelectWorkingGas(IReadOnlyList<Cylinder> cylinders,
+        DiveProfile profile,
+        int level,
+        DivePlanSettings settings,
+        CylinderPurpose? supplyPurpose)
+    {
+        ArgumentNullException.ThrowIfNull(cylinders);
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentOutOfRangeException.ThrowIfNegative(level);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(level, profile.Segments.Count);
+
+        var depthMeter = profile.Segments[level].Depth.InMeter;
+        var deepestLevelLeft = profile.Segments.Skip(level).Max(static segment => segment.Depth.InMeter)
+            < profile.Segments.Max(static segment => segment.Depth.InMeter);
+
+        var purpose = supplyPurpose is null
+            && !deepestLevelLeft
+            && cylinders.Any(cylinder => cylinder.Purpose == CylinderPurpose.BottomGas
+                && IsBreathableAt(cylinder.Gas, depthMeter, settings.BottomPo2, settings))
+            ? CylinderPurpose.BottomGas
+            : supplyPurpose;
+
+        return SelectRichestGasAt(cylinders, depthMeter, settings.BottomPo2, settings, purpose);
+    }
 }

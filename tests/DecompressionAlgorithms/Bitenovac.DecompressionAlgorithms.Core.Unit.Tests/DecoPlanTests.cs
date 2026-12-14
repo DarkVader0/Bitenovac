@@ -252,6 +252,21 @@ public sealed class DecoPlanTests
 
 
     [Fact]
+    public void ToString_ShouldNameTheLoopOnTheRow_WhenASegmentIsBreathedOnARebreather()
+    {
+        // Arrange
+        var loop = BreathingLoop.ClosedCircuit(Pressure.FromBar(1.3), Pressure.FromBar(1.3));
+        var segment = new DiveSegment(Depth.FromMeter(30), TimeSpan.FromMinutes(20), GasMixture.Air, SegmentKind.Bottom, loop);
+        var plan = new DecoPlan([segment], [], TimeSpan.FromMinutes(20), CreateReserveGas(), 0, 0);
+
+        // Act
+        var lines = plan.ToString().Split(System.Environment.NewLine);
+
+        // Assert
+        Assert.Contains(lines, line => line.StartsWith("Bottom", StringComparison.Ordinal) && line.EndsWith("(CCR @ 1.3)", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ToString_ShouldStartWithTotalRuntime_WhenPlanIsCreated()
     {
         // Arrange

@@ -1,24 +1,23 @@
 ﻿<Project>
-    <PropertyGroup>
-        <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-        <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    </PropertyGroup>
-
-    <ItemGroup>
-        <PackageVersion Include="BenchmarkDotNet" Version="0.15.4"/>
-        <PackageVersion Include="Bitenovac.DecompressionCalculator.Export" Version="11.0.0"/>
-        <PackageVersion Include="Bitenovac.DecompressionCalculator.Model" Version="11.0.0"/>
-        <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0"/>
-        <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.0"/>
-        <PackageVersion Include="Microsoft.Build" Version="18.9.6"/>
-        <PackageVersion Include="Microsoft.Build.Locator" Version="1.11.2"/>
-        <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="18.9.6"/>
-        <PackageVersion Include="xunit.v3.mtp-v2" Version="3.2.2"/>
-        <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.8.1"/>
-        <PackageVersion Include="Microsoft.Testing.Platform" Version="2.3.2"/>
-        <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport.Abstractions" Version="2.3.2"/>
-        <PackageVersion Include="coverlet.MTP" Version="10.0.1"/>
-        <PackageVersion Include="DuckDB.NET.Data.Full" Version="1.5.6"/>
-        <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0"/>
-    </ItemGroup>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
+    <PackageVersion Include="Bitenovac.DecompressionCalculator.Export" Version="11.0.1" />
+    <PackageVersion Include="Bitenovac.DecompressionCalculator.Model" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.Gateway" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Build" Version="18.13.1" />
+    <PackageVersion Include="Microsoft.Build.Locator" Version="1.11.2" />
+    <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="18.13.1" />
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageVersion Include="Microsoft.Testing.Platform" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport.Abstractions" Version="2.5.3" />
+    <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
+    <PackageVersion Include="DuckDB.NET.Data.Full" Version="2.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+  </ItemGroup>
 </Project>

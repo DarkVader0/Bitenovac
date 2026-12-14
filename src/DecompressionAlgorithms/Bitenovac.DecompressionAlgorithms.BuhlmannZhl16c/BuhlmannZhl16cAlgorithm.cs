@@ -336,8 +336,7 @@ public sealed class BuhlmannZhl16cAlgorithm : IDecompressionAlgorithm
     /// </summary>
     /// <remarks>
     /// The segments mirror the construction of the shared planner: descents at the descent rate,
-    /// inter-level ascents at the deep ascent rate, and bottom time on the richest gas within the
-    /// bottom oxygen limit.
+    /// inter-level ascents at the deep ascent rate, and each level on the gas the planner selects for it.
     /// </remarks>
     private void ReplayWorkingPhase(DiveProfile profile,
         IReadOnlyList<Cylinder> cylinders,
@@ -350,6 +349,7 @@ public sealed class BuhlmannZhl16cAlgorithm : IDecompressionAlgorithm
         {
             var target = segments[i];
             var targetDepthMeter = target.Depth.InMeter;
+            var workingGas = GasSelector.SelectWorkingGas(cylinders, profile, i, settings, target.Loop.SupplyPurpose).Gas;
 
             if (Math.Abs(targetDepthMeter - currentDepthMeter) > DepthToleranceMeter)
             {
@@ -357,10 +357,9 @@ public sealed class BuhlmannZhl16cAlgorithm : IDecompressionAlgorithm
                 var rate = isDescent
                     ? settings.DescentRateMetersPerMinute
                     : settings.AscentRateBelow75PercentMetersPerMinute;
-                var gas = SelectGasAt(cylinders, settings, targetDepthMeter, settings.BottomPo2, target.Loop);
                 var travel = new DiveSegment(Depth.FromMeter(targetDepthMeter),
                     TimeSpan.FromMinutes(Math.Abs(targetDepthMeter - currentDepthMeter) / rate),
-                    gas,
+                    workingGas,
                     isDescent ? SegmentKind.Descent : SegmentKind.Ascent,
                     target.Loop);
                 ApplySegment(_state, travel);
@@ -372,8 +371,7 @@ public sealed class BuhlmannZhl16cAlgorithm : IDecompressionAlgorithm
                 continue;
             }
 
-            var bottomGas = SelectGasAt(cylinders, settings, targetDepthMeter, settings.BottomPo2, target.Loop);
-            var bottom = new DiveSegment(Depth.FromMeter(targetDepthMeter), target.Duration, bottomGas,
+            var bottom = new DiveSegment(Depth.FromMeter(targetDepthMeter), target.Duration, workingGas,
                 SegmentKind.Bottom, target.Loop);
             ApplySegment(_state, bottom);
         }
@@ -998,4 +996,4 @@ public sealed class BuhlmannZhl16cAlgorithm : IDecompressionAlgorithm
 
     private static int FloorToStopGrid(double depthMeter) =>
         (int)Math.Floor((depthMeter + DepthToleranceMeter) / StopIntervalMeter) * StopIntervalMeter;
-}
+}
