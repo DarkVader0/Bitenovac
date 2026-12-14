@@ -53,24 +53,4 @@ public sealed class DiveProfile
     /// <returns>The sum of the durations of every segment.</returns>
     public TimeSpan TotalRuntime() =>
         _segments.Aggregate(TimeSpan.Zero, static (current, segment) => current + segment.Duration);
-
-    /// <summary>
-    /// Returns the position of the deepest segment of the dive, after which the dive is on the way up.
-    /// </summary>
-    /// <returns>
-    /// The zero-based index of the deepest segment; the last of them when several share that depth.
-    /// </returns>
-    public int LastDeepestSegmentIndex()
-    {
-        var deepest = 0;
-        for (var i = 1; i < _segments.Length; i++)
-        {
-            if (_segments[i].Depth.InMeter >= _segments[deepest].Depth.InMeter)
-            {
-                deepest = i;
-            }
-        }
-
-        return deepest;
-    }
-}
+}

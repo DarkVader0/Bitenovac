@@ -104,19 +104,17 @@ public sealed class DivePlanner
 
         var state = _algorithm.BeginDive(request);
         var currentDepthMeter = 0.0;
-        var lastDeepest = request.Profile.LastDeepestSegmentIndex();
 
-        for (var index = 0; index < request.Profile.Segments.Count; index++)
+        for (var level = 0; level < request.Profile.Segments.Count; level++)
         {
-            var target = request.Profile.Segments[index];
-            var deepestLevelLeft = index > lastDeepest;
+            var target = request.Profile.Segments[level];
+            var workingGas = GasSelector.SelectWorkingGas(cylinders, request.Profile, level, settings, target.Loop.SupplyPurpose).Gas;
             var targetDepthMeter = target.Depth.InMeter;
 
             if (targetDepthMeter > currentDepthMeter)
             {
                 var descent = BuildTravel(currentDepthMeter, targetDepthMeter,
-                    settings.DescentRateMetersPerMinute, SegmentKind.Descent, cylinders, settings, target.Loop,
-                    deepestLevelLeft);
+                    settings.DescentRateMetersPerMinute, SegmentKind.Descent, workingGas, target.Loop);
                 segments.Add(descent);
                 state = _algorithm.LoadSegment(state, descent);
                 currentDepthMeter = targetDepthMeter;
@@ -131,8 +129,8 @@ public sealed class DivePlanner
                 else
                 {
                     var ascent = BuildTravel(currentDepthMeter, targetDepthMeter,
-                        settings.AscentRateBelow75PercentMetersPerMinute, SegmentKind.Ascent, cylinders, settings,
-                        target.Loop, deepestLevelLeft);
+                        settings.AscentRateBelow75PercentMetersPerMinute, SegmentKind.Ascent, workingGas,
+                        target.Loop);
                     segments.Add(ascent);
                     state = _algorithm.LoadSegment(state, ascent);
                 }
@@ -145,9 +143,8 @@ public sealed class DivePlanner
                 continue;
             }
 
-            var bottomCylinder = SelectBottomGas(cylinders, targetDepthMeter, settings, target.Loop, deepestLevelLeft);
             var bottom = new DiveSegment(Depth.FromMeter(targetDepthMeter), target.Duration,
-                bottomCylinder.Gas, SegmentKind.Bottom, target.Loop);
+                workingGas, SegmentKind.Bottom, target.Loop);
             segments.Add(bottom);
             state = _algorithm.LoadSegment(state, bottom);
             currentDepthMeter = targetDepthMeter;
@@ -159,56 +156,26 @@ public sealed class DivePlanner
     }
 
     /// <summary>
-    /// Builds a travel segment between two depths at a given rate, breathing the gas selected for
-    /// the depth at which the travel ends.
+    /// Builds a travel segment between two depths at a given rate.
     /// </summary>
     /// <param name="fromDepthMeter">The depth, in meters, at which the travel begins.</param>
     /// <param name="toDepthMeter">The depth, in meters, at which the travel ends.</param>
     /// <param name="rateMetersPerMinute">The vertical rate of the travel, in meters per minute.</param>
     /// <param name="kind">The role of the travel segment within the dive.</param>
-    /// <param name="cylinders">The cylinders available to the diver.</param>
-    /// <param name="settings">The settings supplying the environment and the bottom oxygen partial pressure limit.</param>
+    /// <param name="gas">The gas breathed, being the one selected for the level the travel ends at.</param>
     /// <param name="loop">The breathing apparatus through which the travel is breathed.</param>
-    /// <param name="deepestLevelLeft">Whether the dive has left its deepest level.</param>
     /// <returns>The travel segment.</returns>
     private static DiveSegment BuildTravel(double fromDepthMeter,
         double toDepthMeter,
         double rateMetersPerMinute,
         SegmentKind kind,
-        IReadOnlyList<Cylinder> cylinders,
-        DivePlanSettings settings,
-        BreathingLoop loop,
-        bool deepestLevelLeft)
+        GasMixture gas,
+        BreathingLoop loop)
     {
-        var cylinder = SelectBottomGas(cylinders, toDepthMeter, settings, loop, deepestLevelLeft);
         var travelMeters = Math.Abs(toDepthMeter - fromDepthMeter);
         var duration = TimeSpan.FromMinutes(travelMeters / rateMetersPerMinute);
-        return new DiveSegment(Depth.FromMeter(toDepthMeter), duration, cylinder.Gas, kind, loop);
+        return new DiveSegment(Depth.FromMeter(toDepthMeter), duration, gas, kind, loop);
     }
-
-    /// <summary>
-    /// Selects the gas for a working-phase segment at the given depth, within the bottom oxygen
-    /// partial pressure limit.
-    /// </summary>
-    /// <param name="cylinders">The cylinders available to the diver.</param>
-    /// <param name="depthMeter">The depth, in meters, at which the gas is breathed.</param>
-    /// <param name="settings">The settings supplying the environment and the bottom oxygen partial pressure limit.</param>
-    /// <param name="loop">The breathing apparatus through which the gas is supplied.</param>
-    /// <param name="deepestLevelLeft">Whether the dive has left its deepest level.</param>
-    /// <returns>The cylinder holding the selected gas.</returns>
-    /// <remarks>
-    /// A rebreather draws only on its diluent supply. The limit is applied to the diluent breathed
-    /// open circuit, since that is the exposure a flush or a bailout at that depth would produce.
-    /// Until the dive has left its deepest level, open circuit breathes a bottom gas, and a
-    /// decompression gas only where no bottom gas is breathable.
-    /// </remarks>
-    private static Cylinder SelectBottomGas(IReadOnlyList<Cylinder> cylinders,
-        double depthMeter,
-        DivePlanSettings settings,
-        BreathingLoop loop,
-        bool deepestLevelLeft) =>
-        GasSelector.SelectWorkingGasAt(cylinders, depthMeter, settings.BottomPo2, settings, loop.SupplyPurpose,
-            deepestLevelLeft);
 
     /// <summary>
     /// Returns the total runtime of the given segments.

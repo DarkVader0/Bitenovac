@@ -313,6 +313,69 @@ public sealed class DivePlannerTests
     }
 
     [Fact]
+    public void CreatePlan_ShouldBreatheTheDecompressionGas_WhenNoBottomGasIsBreathableOnTheLevel()
+    {
+        // Arrange
+        var cylinders = new[]
+        {
+            TestFactory.CreateCylinder(GasMixture.Oxygen),
+            TestFactory.CreateCylinder(Nitrox50, 11, 200, CylinderPurpose.DecoGas)
+        };
+        var planner = new DivePlanner(new FakeAlgorithm());
+        var request = CreateRequest([TestFactory.CreateSegment(15, 10)], cylinders);
+
+        // Act
+        var plan = planner.CreatePlan(request);
+
+        // Assert
+        Assert.Equal(Nitrox50, plan.ExpandedSegments[1].Gas);
+    }
+
+    [Fact]
+    public void CreatePlan_ShouldBreatheTheDecompressionGasOnlyAfterTheDeepestLevel_WhenShallowLevelsSurroundIt()
+    {
+        // Arrange
+        var cylinders = new[]
+        {
+            TestFactory.CreateCylinder(GasMixture.Air),
+            TestFactory.CreateCylinder(Nitrox50, 11, 200, CylinderPurpose.DecoGas)
+        };
+        var planner = new DivePlanner(new FakeAlgorithm());
+        var request = CreateRequest(
+            [TestFactory.CreateSegment(10, 10), TestFactory.CreateSegment(30, 10), TestFactory.CreateSegment(10, 10)],
+            cylinders);
+
+        // Act
+        var plan = planner.CreatePlan(request);
+
+        // Assert
+        var levels = plan.ExpandedSegments.Where(segment => segment.Kind == SegmentKind.Bottom).Select(segment => segment.Gas);
+        Assert.Equal([GasMixture.Air, GasMixture.Air, Nitrox50], levels);
+    }
+
+    [Fact]
+    public void CreatePlan_ShouldKeepAShallowLevelOnTheBottomGas_WhenTheDiveReturnsToItsDeepestDepthAfterIt()
+    {
+        // Arrange
+        var cylinders = new[]
+        {
+            TestFactory.CreateCylinder(GasMixture.Air),
+            TestFactory.CreateCylinder(Nitrox50, 11, 200, CylinderPurpose.DecoGas)
+        };
+        var planner = new DivePlanner(new FakeAlgorithm());
+        var request = CreateRequest(
+            [TestFactory.CreateSegment(30, 10), TestFactory.CreateSegment(10, 10), TestFactory.CreateSegment(30, 10)],
+            cylinders);
+
+        // Act
+        var plan = planner.CreatePlan(request);
+
+        // Assert
+        var levels = plan.ExpandedSegments.Where(segment => segment.Kind == SegmentKind.Bottom).Select(segment => segment.Gas);
+        Assert.Equal([GasMixture.Air, GasMixture.Air, GasMixture.Air], levels);
+    }
+
+    [Fact]
     public void CreatePlan_ShouldSelectTheRichestBottomGas_WhenSeveralBottomGasesAreCarried()
     {
         // Arrange
