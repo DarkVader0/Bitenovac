@@ -782,4 +782,110 @@ public sealed class GasSelectorTests
         // Assert
         Assert.Throws<InvalidOperationException>(act);
     }
+
+    [Fact]
+    public void SelectWorkingGas_ShouldChooseTheBottomGasUntilTheDeepestLevelAndTheRichestGasAfterIt_WhenADecompressionGasIsCarried()
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+        Cylinder[] cylinders =
+        [
+            TestFactory.CreateCylinder(GasMixture.Air),
+            TestFactory.CreateCylinder(GasMixture.FromPercent(50, 0), purpose: CylinderPurpose.DecoGas)
+        ];
+        var profile = new DiveProfile(
+        [
+            TestFactory.CreateSegment(10, 10),
+            TestFactory.CreateSegment(30, 10),
+            TestFactory.CreateSegment(10, 10)
+        ]);
+
+        // Act
+        var before = GasSelector.SelectWorkingGas(cylinders, profile, 0, settings, null);
+        var deepest = GasSelector.SelectWorkingGas(cylinders, profile, 1, settings, null);
+        var after = GasSelector.SelectWorkingGas(cylinders, profile, 2, settings, null);
+
+        // Assert
+        Assert.Equal(GasMixture.Air, before.Gas);
+        Assert.Equal(GasMixture.Air, deepest.Gas);
+        Assert.Equal(GasMixture.FromPercent(50, 0), after.Gas);
+    }
+
+    [Fact]
+    public void SelectWorkingGas_ShouldDrawOnTheSupplyRoleAlone_WhenARebreatherNamesOne()
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+        Cylinder[] cylinders =
+        [
+            TestFactory.CreateCylinder(GasMixture.FromPercent(32, 0)),
+            TestFactory.CreateCylinder(GasMixture.Air, purpose: CylinderPurpose.Diluent)
+        ];
+        var profile = new DiveProfile([TestFactory.CreateSegment(10, 10)]);
+
+        // Act
+        var selected = GasSelector.SelectWorkingGas(cylinders, profile, 0, settings, CylinderPurpose.Diluent);
+
+        // Assert
+        Assert.Equal(CylinderPurpose.Diluent, selected.Purpose);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void SelectWorkingGas_ShouldThrowArgumentOutOfRangeException_WhenTheLevelIsNotInTheProfile(int level)
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+        Cylinder[] cylinders = [TestFactory.CreateCylinder(GasMixture.Air)];
+        var profile = new DiveProfile([TestFactory.CreateSegment(10, 10)]);
+
+        // Act
+        Action act = () => GasSelector.SelectWorkingGas(cylinders, profile, level, settings, null);
+
+        // Assert
+        Assert.Throws<ArgumentOutOfRangeException>(act);
+    }
+
+    [Fact]
+    public void SelectWorkingGas_ShouldThrowArgumentNullException_WhenCylindersIsNull()
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+        var profile = new DiveProfile([TestFactory.CreateSegment(10, 10)]);
+
+        // Act
+        Action act = () => GasSelector.SelectWorkingGas(null!, profile, 0, settings, null);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
+    }
+
+    [Fact]
+    public void SelectWorkingGas_ShouldThrowArgumentNullException_WhenProfileIsNull()
+    {
+        // Arrange
+        var settings = TestFactory.CreateSettings();
+        Cylinder[] cylinders = [TestFactory.CreateCylinder(GasMixture.Air)];
+
+        // Act
+        Action act = () => GasSelector.SelectWorkingGas(cylinders, null!, 0, settings, null);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
+    }
+
+    [Fact]
+    public void SelectWorkingGas_ShouldThrowArgumentNullException_WhenSettingsIsNull()
+    {
+        // Arrange
+        Cylinder[] cylinders = [TestFactory.CreateCylinder(GasMixture.Air)];
+        var profile = new DiveProfile([TestFactory.CreateSegment(10, 10)]);
+
+        // Act
+        Action act = () => GasSelector.SelectWorkingGas(cylinders, profile, 0, null!, null);
+
+        // Assert
+        Assert.Throws<ArgumentNullException>(act);
+    }
 }

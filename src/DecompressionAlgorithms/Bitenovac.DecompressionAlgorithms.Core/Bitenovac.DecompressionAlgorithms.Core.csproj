@@ -5,10 +5,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Bitenovac.DecompressionAlgorithms.BuhlmannZhl16c"/>
-    </ItemGroup>
-
-    <ItemGroup>
         <ProjectReference Include="..\Bitenovac.DecompressionAlgorithms.Units\Bitenovac.DecompressionAlgorithms.Units.csproj"/>
     </ItemGroup>
 
