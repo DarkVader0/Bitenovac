@@ -20,4 +20,13 @@ public sealed record CylinderInput(
     double Size,
     double RatedPressure,
     double StartPressure,
-    CylinderPurpose Purpose);
+    CylinderPurpose Purpose)
+{
+    /// <summary>
+    /// Gets a value indicating whether a diluent cylinder is also breathed open circuit when the loop is lost.
+    /// Only meaningful for <see cref="CylinderPurpose.Diluent"/>.
+    /// </summary>
+    public bool AlsoBailout { get; init; }
+
+    internal bool IsSharedDiluent => AlsoBailout && Purpose == CylinderPurpose.Diluent;
+}

@@ -182,6 +182,79 @@ public sealed class BailoutPlanTests
     }
 
     [Fact]
+    public void Calculate_ShouldContinueOnTheDiluentCylinder_WhenItIsAlsoTheBailout()
+    {
+        // Arrange
+        var shared = Diluent with { Size = 24, StartPressure = 230, AlsoBailout = true };
+        var separate = Bailout(Calculate(Rebreather(AirBailout))).Result;
+
+        // Act
+        var result = Calculate(Rebreather() with { Cylinders = [shared, LoopOxygen] });
+
+        // Assert
+        var bailout = Bailout(result).Result;
+        Assert.True(bailout.Succeeded, bailout.FailureMessage);
+        Assert.Equal(separate.TotalRuntime, bailout.TotalRuntime);
+        Assert.Equal(separate.Cylinders[0].GasUsed + separate.Cylinders[2].GasUsed, bailout.Cylinders[0].GasUsed, Precision);
+        var held = 24 * bailout.Cylinders[0].StartBar;
+        Assert.Equal(230 * (1 - bailout.Cylinders[0].UsedLitres * 1.01325 / held), bailout.Cylinders[0].EndPressure, 1);
+        Assert.True(bailout.Cylinders[0].AlsoBailout);
+        Assert.True(result.Cylinders[0].AlsoBailout);
+        Assert.False(result.Cylinders[1].AlsoBailout);
+    }
+
+    [Fact]
+    public void Calculate_ShouldRequireTheRestOfTheBailoutInReserve_WhenTheDiluentIsAlsoTheBailout()
+    {
+        // Arrange
+        var shared = Diluent with { AlsoBailout = true };
+
+        // Act
+        var result = Calculate(Rebreather() with { Cylinders = [shared, LoopOxygen] });
+
+        // Assert
+        var needed = Bailout(result).Result.Cylinders[0];
+        Assert.True(needed.IsExhausted);
+        Assert.True(needed.Shortfall > 0);
+        Assert.Equal(needed.GasUsed - result.Cylinders[0].GasUsed, result.Cylinders[0].RequiredReserve, Precision);
+        Assert.False(result.Cylinders[0].ReserveSatisfied);
+        Assert.False(result.ReserveSatisfied);
+    }
+
+    [Fact]
+    public void Calculate_ShouldAssessTheDiluentLikeABailoutCylinder_WhenTheDirectAscentOfATeamNeedsMore()
+    {
+        // Arrange
+        var settings = PlannerSettings.Default(UnitSystem.Metric) with { ReserveTeamSize = 10 };
+        var levels = new[] { new LevelInput(20, 5) };
+        var shared = Diluent with { Size = 24, StartPressure = 230, AlsoBailout = true };
+        var separate = Calculate(Rebreather(AirBailout) with { Levels = levels }, settings);
+
+        // Act
+        var result = Calculate(Rebreather() with { Levels = levels, Cylinders = [LoopOxygen, shared] }, settings);
+
+        // Assert
+        Assert.Equal(separate.Cylinders[2].RequiredReserve, result.Cylinders[1].RequiredReserve, Precision);
+        Assert.Equal(separate.Cylinders[2].ProjectedRemaining - result.Cylinders[1].GasUsed, result.Cylinders[1].ProjectedRemaining, Precision);
+        Assert.Equal(0, result.Cylinders[0].RequiredReserve, Precision);
+    }
+
+    [Fact]
+    public void Calculate_ShouldDrawOnTheBailoutCylinderFirst_WhenTheSharedDiluentIsTheSameGas()
+    {
+        // Arrange
+        var shared = Diluent with { AlsoBailout = true };
+
+        // Act
+        var result = Calculate(Rebreather() with { Cylinders = [shared, LoopOxygen, AirBailout] });
+
+        // Assert
+        var cylinders = Bailout(result).Result.Cylinders;
+        Assert.Equal(result.Cylinders[0].GasUsed, cylinders[0].GasUsed, Precision);
+        Assert.True(cylinders[2].GasUsed > 0);
+    }
+
+    [Fact]
     public void Calculate_ShouldCarryTheOxygenExposureOfEarlierDives_WhenTheDiveIsNotTheFirst()
     {
         // Arrange

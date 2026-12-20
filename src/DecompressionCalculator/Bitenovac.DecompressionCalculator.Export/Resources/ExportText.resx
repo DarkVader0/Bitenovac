@@ -276,6 +276,9 @@
     <data name="PurposeDiluent" xml:space="preserve">
         <value>Diluent</value>
     </data>
+    <data name="PurposeDiluentAndBailout" xml:space="preserve">
+        <value>Dil./bailout</value>
+    </data>
     <data name="PurposeBailout" xml:space="preserve">
         <value>Bailout</value>
     </data>

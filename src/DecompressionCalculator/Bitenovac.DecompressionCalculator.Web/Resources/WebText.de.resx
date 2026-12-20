@@ -630,6 +630,9 @@
     <data name="DumpRatio" xml:space="preserve">
         <value>Ablassverhältnis</value>
     </data>
+    <data name="LoopSupplyAndBailout" xml:space="preserve">
+        <value>Loop/BO</value>
+    </data>
     <data name="LoopSupply" xml:space="preserve">
         <value>Kreislaufzufuhr</value>
     </data>

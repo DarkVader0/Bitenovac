@@ -51,6 +51,11 @@ public sealed record CylinderRow(
     bool ReserveSatisfied)
 {
     /// <summary>
+    /// Gets a value indicating whether the cylinder is a diluent that is also breathed as bailout.
+    /// </summary>
+    public bool AlsoBailout { get; init; }
+
+    /// <summary>
     /// Gets the gas the dive needs beyond what the cylinder holds, at the surface, in liters or cubic
     /// feet; zero when the cylinder holds enough.
     /// </summary>

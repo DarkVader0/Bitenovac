@@ -25,6 +25,13 @@ public static class Display
     public static string Name(CylinderPurpose purpose, CircuitInput circuit) =>
         purpose == CylinderPurpose.Diluent && circuit is SemiClosedCircuitInput ? WebText.LoopSupply : Names.Of(purpose);
 
+    public static string Name(CylinderUse use, CircuitInput circuit) => use switch
+    {
+        { AlsoBailout: true } when circuit is SemiClosedCircuitInput => WebText.LoopSupplyAndBailout,
+        { AlsoBailout: true } => Names.Of(use.Purpose, use.AlsoBailout),
+        _ => Name(use.Purpose, circuit)
+    };
+
     public static string Name(CircuitInput circuit) => Names.Of(circuit);
 
     public static string Name(SegmentKind kind) => Names.Of(kind);

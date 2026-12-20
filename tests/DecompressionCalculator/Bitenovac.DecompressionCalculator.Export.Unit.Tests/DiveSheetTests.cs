@@ -333,6 +333,22 @@ public sealed class DiveSheetTests
     }
 
     [Fact]
+    public void Create_ShouldNameBothRolesInFull_WhenTheDiluentIsAlsoTheBailout()
+    {
+        // Arrange
+        var plan = TestFactory.ClosedCircuitPlan();
+        var dive = plan.Dives[0];
+        plan = plan with { Dives = [dive with { Cylinders = [dive.Cylinders[0] with { AlsoBailout = true }, dive.Cylinders[1]] }] };
+
+        // Act
+        var pdf = TestFactory.Read(DiveSheet.Create(plan, 0, TestFactory.Now, AppVersion, [ResultBlock.Gas, ResultBlock.Contingencies]));
+
+        // Assert
+        Assert.Contains(TestFactory.Shown("Dil./bailout"), pdf, StringComparison.Ordinal);
+        Assert.Contains("Dil./bailout", PlanSummary.Text(plan, TestFactory.Now), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Create_ShouldGiveTheBailoutItsOwnPage_WhenTheDiveIsOnARebreather()
     {
         // Arrange

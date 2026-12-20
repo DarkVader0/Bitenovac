@@ -176,10 +176,10 @@
                         }
                         else
                         {
-                            <SelectCell TValue="CylinderPurpose" Label="@Localized.Format(WebText.CylinderUseLabel, name)" Options="CylinderRoles.Selectable(Value.Circuit, cylinder.OxygenPercent)"
-                                        Text="purpose => Display.Name(purpose, Value.Circuit)" Value="cylinder.Purpose"
+                            <SelectCell TValue="CylinderUse" Label="@Localized.Format(WebText.CylinderUseLabel, name)" Options="CylinderUse.Selectable(Value.Circuit, cylinder.OxygenPercent)"
+                                        Text="use => Display.Name(use, Value.Circuit)" Value="new CylinderUse(cylinder.Purpose, cylinder.AlsoBailout)"
                                         Invalid="issues[nameof(CylinderInput.Purpose)] is not null"
-                                        ValueChanged="value => ChangeCylinderAsync(at, cylinder with { Purpose = value })"/>
+                                        ValueChanged="value => ChangeCylinderAsync(at, cylinder with { Purpose = value.Purpose, AlsoBailout = value.AlsoBailout })"/>
                         }
                     </td>
                     @if (removableCylinders)

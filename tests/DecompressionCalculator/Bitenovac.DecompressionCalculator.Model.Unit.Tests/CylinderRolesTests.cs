@@ -282,4 +282,20 @@ public sealed class CylinderRolesTests
         Assert.Equal(dive.Levels, resolved.Levels);
         Assert.Equal(dive.Circuit, resolved.Circuit);
     }
+
+    [Fact]
+    public void Apply_ShouldKeepOnlyADiluentMarkedAsAlsoBailout_WhenTheRolesAreResolved()
+    {
+        // Arrange
+        var cylinder = TestFactory.Cylinder(purpose: CylinderPurpose.Diluent) with { AlsoBailout = true };
+        var rebreather = TestFactory.Dive(circuit: ClosedCircuit, cylinders: [cylinder, cylinder with { Purpose = CylinderPurpose.Bailout }]);
+
+        // Act
+        var onTheLoop = CylinderRoles.Apply(rebreather);
+        var openCircuit = CylinderRoles.Apply(rebreather with { Circuit = new OpenCircuitInput() });
+
+        // Assert
+        Assert.Equal([true, false], onTheLoop.Cylinders.Select(static resolved => resolved.AlsoBailout));
+        Assert.Equal([false, false], openCircuit.Cylinders.Select(static resolved => resolved.AlsoBailout));
+    }
 }

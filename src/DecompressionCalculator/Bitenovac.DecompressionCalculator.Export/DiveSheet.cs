@@ -444,7 +444,7 @@ public static class DiveSheet
                 var amount = GasAmounts.For(cylinder, quantity, units);
                 return new[]
                     {
-                        cylinder.Gas, Names.Of(cylinder.Purpose), Formats.Number(amount.Start), Formats.Number(amount.End),
+                        cylinder.Gas, Names.Of(cylinder.Purpose, cylinder.AlsoBailout), Formats.Number(amount.Start), Formats.Number(amount.End),
                         Formats.Number(amount.Used), Formats.Number(amount.Reserve), Formats.Number(amount.Left)
                     }
                     .Concat(missing ? [Formats.Number(amount.Missing)] : [])

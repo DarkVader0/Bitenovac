@@ -154,7 +154,7 @@ public static class PlanCalculator
         try
         {
             var algorithm = AlgorithmCatalog.Create(plan.Algorithm);
-            var (decoPlan, depth, runtime) = BailoutPlan.Create(algorithm, request, PlanMapper.ToSettings(stressed, plan.Units));
+            var (decoPlan, depth, runtime) = BailoutPlan.Create(algorithm, request, plan.Dives[index].Cylinders, PlanMapper.ToSettings(stressed, plan.Units));
             return new Contingency(ContingencyKind.Bailout, Result(index, algorithm, decoPlan, request, plan))
             {
                 BailoutDepth = UnitConversion.FromDepth(depth, plan.Units),
@@ -169,7 +169,8 @@ public static class PlanCalculator
 
     /// <remarks>
     /// A bailout cylinder has to hold what the planned bailout breathes from it, stops included, when that is more
-    /// than the direct ascent its reserve is otherwise assessed for.
+    /// than the direct ascent its reserve is otherwise assessed for. What the loop breathes from a diluent that is also
+    /// a bailout is already part of the plan, so only the rest is its reserve.
     /// </remarks>
     private static IReadOnlyList<CylinderRow> WithBailoutReserve(DiveResult result)
     {
@@ -182,13 +183,13 @@ public static class PlanCalculator
         return
         [
             .. result.Cylinders.Zip(bailout.Result.Cylinders, static (row, needed) =>
-                row.Purpose != CylinderPurpose.Bailout || needed.GasUsed <= row.RequiredReserve
+                !(row.Purpose == CylinderPurpose.Bailout || row.AlsoBailout) || needed.GasUsed - row.GasUsed <= row.RequiredReserve
                     ? row
                     : row with
                     {
-                        RequiredReserve = needed.GasUsed,
-                        ReserveLitres = needed.UsedLitres,
-                        ReserveSatisfied = row.ProjectedRemaining >= needed.GasUsed
+                        RequiredReserve = needed.GasUsed - row.GasUsed,
+                        ReserveLitres = needed.UsedLitres - row.UsedLitres,
+                        ReserveSatisfied = row.ProjectedRemaining >= needed.GasUsed - row.GasUsed
                     })
         ];
     }
@@ -196,6 +197,7 @@ public static class PlanCalculator
     private static DiveResult Result(int index, IDecompressionAlgorithm algorithm, DecoPlan decoPlan, DivePlanRequest request, DivePlanDocument plan)
     {
         var result = DiveResult.From(index, decoPlan, DiveTrace.Calculate(algorithm, request, decoPlan, plan.Units), plan.Units);
+        result.Cylinders = [.. result.Cylinders.Zip(plan.Dives[index].Cylinders, static (row, carried) => row with { AlsoBailout = carried.IsSharedDiluent })];
         (result.GasChecks, result.Counterdiffusion) =
             GasChecks.For(decoPlan.ExpandedSegments, request.Settings, plan.SettingsFor(index).OxygenNarcotic, plan.SettingsFor(index).GasDensityLimit, plan.Units);
         return result;
@@ -206,7 +208,8 @@ public static class PlanCalculator
         try
         {
             var algorithm = AlgorithmCatalog.Create(plan.Algorithm);
-            return Result(index, algorithm, new DivePlanner(algorithm).CreatePlan(request), request, plan);
+            var decoPlan = BailoutPlan.WithSharedDiluentReserve(new DivePlanner(algorithm).CreatePlan(request), request, plan.Dives[index].Cylinders);
+            return Result(index, algorithm, decoPlan, request, plan);
         }
         catch (InvalidOperationException exception)
         {
