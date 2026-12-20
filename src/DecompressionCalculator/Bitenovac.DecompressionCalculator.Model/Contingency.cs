@@ -13,7 +13,12 @@ public enum ContingencyKind
     /// <summary>
     /// A decompression gas was lost.
     /// </summary>
-    LostGas
+    LostGas,
+
+    /// <summary>
+    /// The loop of a rebreather was lost at the worst moment, and the ascent is made on the bailout gas.
+    /// </summary>
+    Bailout
 }
 
 /// <summary>
@@ -37,4 +42,14 @@ public sealed record Contingency(ContingencyKind Kind, DiveResult Result)
     /// Gets the gas that was lost, such as <c>EAN50</c>, for a <see cref="ContingencyKind.LostGas"/> contingency.
     /// </summary>
     public string? LostGas { get; init; }
+
+    /// <summary>
+    /// Gets the depth the loop is left at, in meters or feet, for a <see cref="ContingencyKind.Bailout"/> contingency; zero when it cannot be planned.
+    /// </summary>
+    public double BailoutDepth { get; init; }
+
+    /// <summary>
+    /// Gets the time since leaving the surface when the loop is left, for a <see cref="ContingencyKind.Bailout"/> contingency; zero when it cannot be planned.
+    /// </summary>
+    public TimeSpan BailoutRuntime { get; init; }
 }

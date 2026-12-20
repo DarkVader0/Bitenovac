@@ -27,6 +27,20 @@ public sealed class NamesTests
         Assert.Equal(expected, name);
     }
 
+    [Theory]
+    [InlineData(true, "Dil./bailout")]
+    [InlineData(false, "Diluent")]
+    public void Of_ShouldNameBothRoles_WhenTheDiluentIsAlsoTheBailout(bool alsoBailout, string expected)
+    {
+        // Arrange
+
+        // Act
+        var name = Names.Of(CylinderPurpose.Diluent, alsoBailout);
+
+        // Assert
+        Assert.Equal(expected, name);
+    }
+
     public static TheoryData<CircuitInput, string> Circuits() => new()
     {
         { new OpenCircuitInput(), "Open circuit" },

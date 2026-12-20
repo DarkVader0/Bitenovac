@@ -141,6 +141,15 @@
     <data name="ReserveWarning" xml:space="preserve">
         <value>A cylinder does not hold the reserve gas the plan requires.</value>
     </data>
+    <data name="ContingencyBailout" xml:space="preserve">
+        <value>Bailout at {0} {1} after {2}</value>
+    </data>
+    <data name="ContingencyBailoutFailed" xml:space="preserve">
+        <value>Bailout</value>
+    </data>
+    <data name="ContingencyBailoutMeaning" xml:space="preserve">
+        <value>The loop is lost at the end of the level with the longest ascent: open circuit to the surface on the bailout gas, at the stressed breathing rate.</value>
+    </data>
     <data name="ContingencyLost" xml:space="preserve">
         <value>{0} lost</value>
     </data>
@@ -266,6 +275,9 @@
     </data>
     <data name="PurposeDiluent" xml:space="preserve">
         <value>Diluent</value>
+    </data>
+    <data name="PurposeDiluentAndBailout" xml:space="preserve">
+        <value>Dil./bailout</value>
     </data>
     <data name="PurposeBailout" xml:space="preserve">
         <value>Bailout</value>

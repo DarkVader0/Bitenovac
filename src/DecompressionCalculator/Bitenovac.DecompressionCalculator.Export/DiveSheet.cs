@@ -444,7 +444,7 @@ public static class DiveSheet
                 var amount = GasAmounts.For(cylinder, quantity, units);
                 return new[]
                     {
-                        cylinder.Gas, Names.Of(cylinder.Purpose), Formats.Number(amount.Start), Formats.Number(amount.End),
+                        cylinder.Gas, Names.Of(cylinder.Purpose, cylinder.AlsoBailout), Formats.Number(amount.Start), Formats.Number(amount.End),
                         Formats.Number(amount.Used), Formats.Number(amount.Reserve), Formats.Number(amount.Left)
                     }
                     .Concat(missing ? [Formats.Number(amount.Missing)] : [])
@@ -455,9 +455,12 @@ public static class DiveSheet
         sheet.Table(columns, rows, _ => false, GasRowHeight, 8.5);
     }
 
-    private static string ContingencyMeaning(Contingency contingency, UnitLabels labels) => contingency.Kind == ContingencyKind.LostGas
-        ? Localized.Format(ExportText.ContingencyLostMeaning, contingency.LostGas)
-        : Localized.Format(ExportText.ContingencyExtendedMeaning, Formats.Number(contingency.ExtraDepth), labels.Depth, Formats.Number(contingency.ExtraMinutes));
+    private static string ContingencyMeaning(Contingency contingency, UnitLabels labels) => contingency.Kind switch
+    {
+        ContingencyKind.LostGas => Localized.Format(ExportText.ContingencyLostMeaning, contingency.LostGas),
+        ContingencyKind.Bailout => ExportText.ContingencyBailoutMeaning,
+        _ => Localized.Format(ExportText.ContingencyExtendedMeaning, Formats.Number(contingency.ExtraDepth), labels.Depth, Formats.Number(contingency.ExtraMinutes))
+    };
 
     private static void WriteGasChecks(SheetWriter sheet, DiveResult result, UnitLabels labels)
     {

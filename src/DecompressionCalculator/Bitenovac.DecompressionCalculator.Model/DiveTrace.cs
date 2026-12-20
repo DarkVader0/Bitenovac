@@ -20,11 +20,7 @@ internal static class DiveTrace
         var settings = request.Settings;
         var firstStops = FirstStopOfEachLeg(segments);
 
-        // Exposure adds up from what earlier dives left, so this dive's own share separates it exactly.
-        var alone = OxygenExposure.Calculate(segments, settings);
-        var carried = new OxygenExposureResult(
-            Math.Max(0, plan.CentralNervousSystemFraction - alone.CentralNervousSystemFraction),
-            Math.Max(0, plan.OxygenToleranceUnits - alone.OxygenToleranceUnits));
+        var carried = CarriedExposure(plan, settings);
 
         var state = algorithm.BeginDive(request);
         var completed = new List<DiveSegment>();
@@ -74,6 +70,20 @@ internal static class DiveTrace
         }
 
         return [.. moments];
+    }
+
+    /// <summary>
+    /// Returns the oxygen exposure a planned dive began with, left by the earlier dives.
+    /// </summary>
+    /// <remarks>
+    /// Exposure adds up from what earlier dives left, so the dive's own share separates it exactly.
+    /// </remarks>
+    public static OxygenExposureResult CarriedExposure(DecoPlan plan, DivePlanSettings settings)
+    {
+        var alone = OxygenExposure.Calculate(plan.ExpandedSegments, settings);
+        return new OxygenExposureResult(
+            Math.Max(0, plan.CentralNervousSystemFraction - alone.CentralNervousSystemFraction),
+            Math.Max(0, plan.OxygenToleranceUnits - alone.OxygenToleranceUnits));
     }
 
     /// <summary>

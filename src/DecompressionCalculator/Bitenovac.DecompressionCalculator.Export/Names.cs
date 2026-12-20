@@ -26,6 +26,15 @@ public static class Names
     };
 
     /// <summary>
+    /// Returns the name of a cylinder role, such as <c>Dil./bailout</c>.
+    /// </summary>
+    /// <param name="purpose">The role.</param>
+    /// <param name="alsoBailout">Whether the cylinder is a diluent that is also breathed as bailout.</param>
+    /// <returns>The name, or the enum member name when the role is not known.</returns>
+    public static string Of(CylinderPurpose purpose, bool alsoBailout) =>
+        alsoBailout ? ExportText.PurposeDiluentAndBailout : Of(purpose);
+
+    /// <summary>
     /// Returns the short name of a breathing apparatus, such as <c>CCR</c>.
     /// </summary>
     /// <param name="circuit">The apparatus.</param>

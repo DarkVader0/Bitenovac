@@ -54,6 +54,24 @@ public sealed class DivePlanJsonTests
     }
 
     [Fact]
+    public void Deserialize_ShouldKeepTheDiluentMarkedAsAlsoBailout_WhenItWasStoredSo()
+    {
+        // Arrange
+        var cylinder = TestFactory.Cylinder(purpose: CylinderPurpose.Diluent);
+        var plan = TestFactory.Plan(TestFactory.Dive(circuit: new SemiClosedCircuitInput(0.1), cylinders: [cylinder with { AlsoBailout = true }, cylinder]));
+
+        // Act
+        var json = DivePlanJson.Serialize(plan);
+        var restored = DivePlanJson.Deserialize(json);
+        var older = DivePlanJson.Deserialize(json.Replace(",\"alsoBailout\":true", string.Empty, StringComparison.Ordinal));
+
+        // Assert
+        Assert.Equal(plan, restored);
+        Assert.Equal([true, false], restored.Dives[0].Cylinders.Select(static stored => stored.AlsoBailout));
+        Assert.All(older.Dives[0].Cylinders, static stored => Assert.False(stored.AlsoBailout));
+    }
+
+    [Fact]
     public void Deserialize_ShouldReturnAnEqualPlan_WhenThePlanIsARebreatherSeries()
     {
         // Arrange

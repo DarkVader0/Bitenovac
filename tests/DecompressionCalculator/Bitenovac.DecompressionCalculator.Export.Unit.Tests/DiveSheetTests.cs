@@ -333,6 +333,38 @@ public sealed class DiveSheetTests
     }
 
     [Fact]
+    public void Create_ShouldNameBothRolesInFull_WhenTheDiluentIsAlsoTheBailout()
+    {
+        // Arrange
+        var plan = TestFactory.ClosedCircuitPlan();
+        var dive = plan.Dives[0];
+        plan = plan with { Dives = [dive with { Cylinders = [dive.Cylinders[0] with { AlsoBailout = true }, dive.Cylinders[1]] }] };
+
+        // Act
+        var pdf = TestFactory.Read(DiveSheet.Create(plan, 0, TestFactory.Now, AppVersion, [ResultBlock.Gas, ResultBlock.Contingencies]));
+
+        // Assert
+        Assert.Contains(TestFactory.Shown("Dil./bailout"), pdf, StringComparison.Ordinal);
+        Assert.Contains("Dil./bailout", PlanSummary.Text(plan, TestFactory.Now), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Create_ShouldGiveTheBailoutItsOwnPage_WhenTheDiveIsOnARebreather()
+    {
+        // Arrange
+        var plan = TestFactory.BailoutPlan();
+        var bailout = TestFactory.Calculate(plan).Contingencies[1];
+
+        // Act
+        var pdf = TestFactory.Read(DiveSheet.Create(plan, 0, TestFactory.Now, AppVersion, [ResultBlock.Profile, ResultBlock.Contingencies]));
+
+        // Assert
+        Assert.Contains("/Count 3", pdf, StringComparison.Ordinal);
+        Assert.Contains(TestFactory.Shown($"Bailout at 130 ft after {Formats.Minutes(bailout.BailoutRuntime)}"), pdf, StringComparison.Ordinal);
+        Assert.Contains("The loop is lost at the end of the level", pdf, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Create_ShouldSayAContingencyCannotBePlanned_WhenItsGasIsLost()
     {
         // Arrange

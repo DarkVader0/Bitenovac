@@ -1,4 +1,5 @@
 using Bitenovac.DecompressionAlgorithms.Core;
+using Bitenovac.DecompressionAlgorithms.Core.Abstractions;
 using Bitenovac.DecompressionAlgorithms.Core.Equipment;
 using Bitenovac.DecompressionAlgorithms.Core.Planning;
 
@@ -81,6 +82,7 @@ public static class PlanCalculator
             if (result.Succeeded)
             {
                 result.Contingencies = Contingencies(index, plan, dives[index].Cylinders, dives[index].Loop, settings[index], priorDives);
+                result.Cylinders = WithBailoutReserve(result);
             }
 
             results[index] = result;
@@ -123,6 +125,11 @@ public static class PlanCalculator
             ExtraDepth = planner.ContingencyExtraDepth
         });
 
+        if (loop.Mode != DiveMode.OC)
+        {
+            contingencies.Add(Bailout(index, new DivePlanRequest(PlanMapper.ToProfile(dive, cylinders, loop, plan.Units), cylinders, settings, priorDives), plan));
+        }
+
         foreach (var lost in cylinders.Where(static cylinder => cylinder.Purpose == CylinderPurpose.DecoGas).Select(static cylinder => cylinder.Gas.ToString()).Distinct())
         {
             Cylinder[] remaining = [.. cylinders.Where(cylinder => cylinder.Gas.ToString() != lost)];
@@ -135,8 +142,62 @@ public static class PlanCalculator
         return [.. contingencies];
     }
 
-    private static DiveResult Checked(DiveResult result, int index, DecoPlan decoPlan, DivePlanRequest request, DivePlanDocument plan)
+    private static Contingency Bailout(int index, DivePlanRequest request, DivePlanDocument plan)
     {
+        var planner = plan.SettingsFor(index);
+        var stressed = planner with
+        {
+            BottomSac = planner.BottomSac * planner.ReserveStressFactor,
+            DecoSac = planner.DecoSac * planner.ReserveStressFactor
+        };
+
+        try
+        {
+            var algorithm = AlgorithmCatalog.Create(plan.Algorithm);
+            var (decoPlan, depth, runtime) = BailoutPlan.Create(algorithm, request, plan.Dives[index].Cylinders, PlanMapper.ToSettings(stressed, plan.Units));
+            return new Contingency(ContingencyKind.Bailout, Result(index, algorithm, decoPlan, request, plan))
+            {
+                BailoutDepth = UnitConversion.FromDepth(depth, plan.Units),
+                BailoutRuntime = runtime
+            };
+        }
+        catch (InvalidOperationException exception)
+        {
+            return new Contingency(ContingencyKind.Bailout, DiveResult.Failed(index, FailureMessages.Describe(exception, plan.Units)));
+        }
+    }
+
+    /// <remarks>
+    /// A bailout cylinder has to hold what the planned bailout breathes from it, stops included, when that is more
+    /// than the direct ascent its reserve is otherwise assessed for. What the loop breathes from a diluent that is also
+    /// a bailout is already part of the plan, so only the rest is its reserve.
+    /// </remarks>
+    private static IReadOnlyList<CylinderRow> WithBailoutReserve(DiveResult result)
+    {
+        var bailout = result.Contingencies.FirstOrDefault(static contingency => contingency.Kind == ContingencyKind.Bailout);
+        if (bailout is not { Result.Succeeded: true })
+        {
+            return result.Cylinders;
+        }
+
+        return
+        [
+            .. result.Cylinders.Zip(bailout.Result.Cylinders, static (row, needed) =>
+                !(row.Purpose == CylinderPurpose.Bailout || row.AlsoBailout) || needed.GasUsed - row.GasUsed <= row.RequiredReserve
+                    ? row
+                    : row with
+                    {
+                        RequiredReserve = needed.GasUsed - row.GasUsed,
+                        ReserveLitres = needed.UsedLitres - row.UsedLitres,
+                        ReserveSatisfied = row.ProjectedRemaining >= needed.GasUsed - row.GasUsed
+                    })
+        ];
+    }
+
+    private static DiveResult Result(int index, IDecompressionAlgorithm algorithm, DecoPlan decoPlan, DivePlanRequest request, DivePlanDocument plan)
+    {
+        var result = DiveResult.From(index, decoPlan, DiveTrace.Calculate(algorithm, request, decoPlan, plan.Units), plan.Units);
+        result.Cylinders = [.. result.Cylinders.Zip(plan.Dives[index].Cylinders, static (row, carried) => row with { AlsoBailout = carried.IsSharedDiluent })];
         (result.GasChecks, result.Counterdiffusion) =
             GasChecks.For(decoPlan.ExpandedSegments, request.Settings, plan.SettingsFor(index).OxygenNarcotic, plan.SettingsFor(index).GasDensityLimit, plan.Units);
         return result;
@@ -146,9 +207,9 @@ public static class PlanCalculator
     {
         try
         {
-            var decoPlan = new DivePlanner(AlgorithmCatalog.Create(plan.Algorithm)).CreatePlan(request);
-            var timeline = DiveTrace.Calculate(AlgorithmCatalog.Create(plan.Algorithm), request, decoPlan, plan.Units);
-            return Checked(DiveResult.From(index, decoPlan, timeline, plan.Units), index, decoPlan, request, plan);
+            var algorithm = AlgorithmCatalog.Create(plan.Algorithm);
+            var decoPlan = BailoutPlan.WithSharedDiluentReserve(new DivePlanner(algorithm).CreatePlan(request), request, plan.Dives[index].Cylinders);
+            return Result(index, algorithm, decoPlan, request, plan);
         }
         catch (InvalidOperationException exception)
         {

@@ -80,6 +80,33 @@ public sealed class PlanSummaryTests
     }
 
     [Fact]
+    public void Text_ShouldNameWhereTheLoopIsLeft_WhenTheBailoutIsPlanned()
+    {
+        // Arrange
+        var plan = TestFactory.BailoutPlan();
+        var bailout = TestFactory.Calculate(plan).Contingencies[1];
+
+        // Act
+        var text = PlanSummary.Text(plan, TestFactory.Now);
+
+        // Assert
+        Assert.Contains($"- Bailout at 130 ft after {Formats.Minutes(bailout.BailoutRuntime)}: runtime {Formats.Minutes(bailout.Result.TotalRuntime)} · stops ", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Text_ShouldSayTheBailoutCannotBePlanned_WhenNoBailoutCylinderIsCarried()
+    {
+        // Arrange
+        var plan = TestFactory.ClosedCircuitPlan();
+
+        // Act
+        var text = PlanSummary.Text(plan, TestFactory.Now);
+
+        // Assert
+        Assert.Contains("- Bailout: cannot be planned: No bailout cylinder is carried.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Text_ShouldSayAContingencyCannotBePlanned_WhenItsGasIsLost()
     {
         // Arrange

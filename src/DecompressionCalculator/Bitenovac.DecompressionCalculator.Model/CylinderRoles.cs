@@ -104,7 +104,9 @@ public static class CylinderRoles
     /// Returns the dive with every cylinder's role resolved for its apparatus.
     /// </summary>
     /// <param name="dive">The dive.</param>
-    /// <returns>The dive, with each cylinder given the role <see cref="Resolve"/> returns.</returns>
+    /// <returns>
+    /// The dive, with each cylinder given the role <see cref="Resolve"/> returns. Only a diluent stays marked as also a bailout.
+    /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="dive"/> is <see langword="null"/>.</exception>
     public static DiveInput Apply(DiveInput dive)
     {
@@ -112,7 +114,12 @@ public static class CylinderRoles
 
         return dive with
         {
-            Cylinders = [.. dive.Cylinders.Select(cylinder => cylinder with { Purpose = Resolve(dive.Circuit, cylinder) })]
+            Cylinders =
+            [
+                .. dive.Cylinders
+                    .Select(cylinder => cylinder with { Purpose = Resolve(dive.Circuit, cylinder) })
+                    .Select(static cylinder => cylinder with { AlsoBailout = cylinder.IsSharedDiluent })
+            ]
         };
     }
 }
