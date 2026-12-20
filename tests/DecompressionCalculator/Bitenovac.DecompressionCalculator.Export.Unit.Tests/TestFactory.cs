@@ -135,6 +135,15 @@ internal static class TestFactory
         };
     }
 
+    public static DivePlanDocument BailoutPlan()
+    {
+        var plan = ClosedCircuitPlan();
+        return plan with
+        {
+            Dives = [plan.Dives[0] with { Cylinders = [.. plan.Dives[0].Cylinders, new CylinderInput(21, 35, 100, 3000, 3000, CylinderPurpose.Bailout)] }]
+        };
+    }
+
     public static DiveResult Calculate(DivePlanDocument plan) => PlanCalculator.Calculate(plan).Dives[0];
 
     public static IReadOnlyList<DiveResult> CalculateAll(DivePlanDocument plan) => PlanCalculator.Calculate(plan).Dives;

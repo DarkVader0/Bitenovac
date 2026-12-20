@@ -53,9 +53,14 @@ internal static class Summary
         return Localized.Format(ExportText.InputsLine, Names.Of(dive.Circuit), levels, cylinders);
     }
 
-    public static string ContingencyName(Contingency contingency, UnitLabels labels) => contingency.Kind == ContingencyKind.LostGas
-        ? Localized.Format(ExportText.ContingencyLost, contingency.LostGas)
-        : Localized.Format(ExportText.ContingencyExtended, Formats.Number(contingency.ExtraMinutes), Formats.Number(contingency.ExtraDepth), labels.Depth);
+    public static string ContingencyName(Contingency contingency, UnitLabels labels) => contingency.Kind switch
+    {
+        ContingencyKind.LostGas => Localized.Format(ExportText.ContingencyLost, contingency.LostGas),
+        ContingencyKind.Bailout when contingency.Result.Succeeded => Localized.Format(ExportText.ContingencyBailout,
+            Formats.Number(contingency.BailoutDepth), labels.Depth, Formats.Minutes(contingency.BailoutRuntime)),
+        ContingencyKind.Bailout => ExportText.ContingencyBailoutFailed,
+        _ => Localized.Format(ExportText.ContingencyExtended, Formats.Number(contingency.ExtraMinutes), Formats.Number(contingency.ExtraDepth), labels.Depth)
+    };
 
     public static string Describe(ValidationIssue issue) => IssueText.DescribeWithDive(issue);
 

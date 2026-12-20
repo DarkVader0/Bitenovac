@@ -141,6 +141,15 @@
     <data name="ReserveWarning" xml:space="preserve">
         <value>Eine Flasche enthält nicht das Reservegas, das der Plan verlangt.</value>
     </data>
+    <data name="ContingencyBailout" xml:space="preserve">
+        <value>Bailout auf {0} {1} nach {2}</value>
+    </data>
+    <data name="ContingencyBailoutFailed" xml:space="preserve">
+        <value>Bailout</value>
+    </data>
+    <data name="ContingencyBailoutMeaning" xml:space="preserve">
+        <value>Der Kreislauf fällt am Ende der Stufe mit dem längsten Aufstieg aus: offen bis zur Oberfläche mit dem Bailout-Gas, mit dem Atemminutenvolumen unter Stress.</value>
+    </data>
     <data name="ContingencyLost" xml:space="preserve">
         <value>{0} verloren</value>
     </data>

@@ -612,6 +612,12 @@
     <data name="ContingencySummary" xml:space="preserve">
         <value>{0} · TTS {1}</value>
     </data>
+    <data name="ContingencyBailout" xml:space="preserve">
+        <value>Bailout at {0} {1} after {2}</value>
+    </data>
+    <data name="ContingencyBailoutFailed" xml:space="preserve">
+        <value>Bailout</value>
+    </data>
     <data name="ContingencyLost" xml:space="preserve">
         <value>{0} lost</value>
     </data>

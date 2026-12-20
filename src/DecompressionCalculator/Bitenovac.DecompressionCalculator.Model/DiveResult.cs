@@ -140,7 +140,6 @@ public sealed class DiveResult
         double maximumDepth,
         double cnsPercent,
         double oxygenToleranceUnits,
-        bool reserveSatisfied,
         ProfileRow[] profile,
         CylinderRow[] cylinders,
         DiveMoment[] timeline)
@@ -152,7 +151,6 @@ public sealed class DiveResult
         MaximumDepth = maximumDepth;
         CnsPercent = cnsPercent;
         OxygenToleranceUnits = oxygenToleranceUnits;
-        ReserveSatisfied = reserveSatisfied;
         Profile = profile;
         Cylinders = cylinders;
         Timeline = timeline;
@@ -213,7 +211,7 @@ public sealed class DiveResult
     /// <summary>
     /// Gets a value indicating whether every cylinder keeps its required reserve.
     /// </summary>
-    public bool ReserveSatisfied { get; }
+    public bool ReserveSatisfied => Succeeded && Cylinders.All(static cylinder => cylinder.ReserveSatisfied);
 
     /// <summary>
     /// Gets the whole dive from leaving the surface to surfacing, phase by phase.
@@ -223,7 +221,7 @@ public sealed class DiveResult
     /// <summary>
     /// Gets what each cylinder delivered, in the order the cylinders were entered.
     /// </summary>
-    public IReadOnlyList<CylinderRow> Cylinders { get; }
+    public IReadOnlyList<CylinderRow> Cylinders { get; internal set; }
 
     /// <summary>
     /// Gets the decompression ceiling through the dive, from leaving the surface to surfacing.
@@ -246,7 +244,7 @@ public sealed class DiveResult
 
     /// <summary>
     /// Gets the dive planned again for what could go wrong, empty for a dive that could not be planned: first the
-    /// deepest level longer and deeper, then one plan for each decompression gas lost.
+    /// deepest level longer and deeper, then the bailout of a rebreather, then one plan for each decompression gas lost.
     /// </summary>
     public IReadOnlyList<Contingency> Contingencies { get; internal set; } = [];
 
@@ -268,7 +266,7 @@ public sealed class DiveResult
     /// <param name="descents">Whether a descent that ends in a stop is folded into it.</param>
     /// <returns>The result with the merged profile; every other figure is the same.</returns>
     public DiveResult WithStopsMerged(bool ascents, bool descents) =>
-        new(Index, FailureMessage, TotalRuntime, StopTime, MaximumDepth, CnsPercent, OxygenToleranceUnits, ReserveSatisfied,
+        new(Index, FailureMessage, TotalRuntime, StopTime, MaximumDepth, CnsPercent, OxygenToleranceUnits,
             [.. ProfileMerge.IntoStops(Profile, ascents, descents)], [.. Cylinders], [.. Timeline])
         {
             Contingencies = Contingencies,
@@ -277,7 +275,7 @@ public sealed class DiveResult
         };
 
     internal static DiveResult Failed(int index, string message) =>
-        new(index, message, TimeSpan.Zero, TimeSpan.Zero, 0, 0, 0, false, [], [], []);
+        new(index, message, TimeSpan.Zero, TimeSpan.Zero, 0, 0, 0, [], [], []);
 
     internal static DiveResult From(int index, DecoPlan plan, IReadOnlyList<DiveMoment> timeline, UnitSystem units)
     {
@@ -301,7 +299,6 @@ public sealed class DiveResult
             UnitConversion.FromDepth(maximumDepth, units),
             plan.CentralNervousSystemFraction * 100,
             plan.OxygenToleranceUnits,
-            plan.ReserveGas.AllSatisfied,
             BuildProfile(segments, units),
             cylinders,
             [.. timeline]);
